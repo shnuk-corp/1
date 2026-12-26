@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex,none">
+<meta name="googlebot" content="noindex,nofollow,noarchive">
+<meta name="yandex" content="none">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ShnukOS</title>
+<link rel="icon" href="logo.png">
+<script>
+(function(){
+  try{var t=localStorage.getItem('shnuk2-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}
+  var ua=String(navigator.userAgent||'');
+  window.__BOT = !ua.trim() || /bot|crawl|spider|slurp|archiver|indexer|fetcher|curl|wget|python-requests|scrapy|headless|phantom|puppeteer|playwright|lighthouse|gptbot|ccbot|claudebot|perplexity|bytespider|petalbot|ahrefs|semrush|mj12|dotbot|facebookexternalhit|twitterbot|telegrambot|whatsapp|discordbot|linkedinbot|embedly|outbrain|vkshare/i.test(ua) || navigator.webdriver===true;
+})();
+</script>
+<style>
+  @font-face{font-family:"Tektur";src:url("Tektur-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+  @font-face{font-family:"Tektur";src:url("Tektur-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+  @font-face{font-family:"Tektur";src:url("Tektur-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+  @font-face{font-family:"Tektur SemiCondensed";src:url("Tektur_SemiCondensed-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+  *{box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;box-shadow:none!important;text-shadow:none!important;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;width:100%;position:fixed;overflow:hidden;background:#000;overscroll-behavior:none}
+  body{font-family:"Tektur","Segoe UI",system-ui,sans-serif;font-weight:500;color:#000;-webkit-font-smoothing:antialiased}
+  #os{position:fixed;inset:0;overflow:hidden;background:#000}
+  #boot{position:absolute;inset:0;z-index:200;background:#000;display:grid;place-items:center;padding:24px;transition:opacity .62s cubic-bezier(.16,1,.3,1),filter .62s cubic-bezier(.16,1,.3,1)}
+  #boot img{width:min(190px,44vw);max-height:44vh;height:auto;object-fit:contain;display:block;animation:bl .85s cubic-bezier(.16,1,.3,1) backwards}
+  #boot.out{opacity:0;filter:blur(30px);pointer-events:none}
+  @keyframes bl{from{opacity:0;filter:blur(20px);transform:scale(.93)}to{opacity:1;filter:blur(0);transform:none}}
+  .boot-fail{width:min(430px,92vw);display:flex;flex-direction:column;align-items:center;gap:13px;text-align:center;color:#fff;animation:bl .6s cubic-bezier(.16,1,.3,1) backwards}
+  .boot-fail img{width:64px;height:64px;object-fit:contain;animation:none}
+  .boot-fail b{font-size:19px;font-weight:700;line-height:1.2}
+  .boot-fail p{font-family:"Tektur SemiCondensed",system-ui,sans-serif;font-size:12.5px;color:rgba(255,255,255,.66);line-height:1.6}
+  .boot-fail code{display:block;width:100%;background:linear-gradient(90deg,rgba(255,255,255,.3) 0 3px,#12161d 3px);padding:10px 12px;font-family:"Consolas",monospace;font-size:11px;line-height:1.6;color:#e8e8e8;text-align:left;word-break:break-all}
+  .boot-fail .bf-btn{display:inline-flex;align-items:center;justify-content:center;width:100%;height:46px;background:#e10600;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:border-radius .3s cubic-bezier(.16,1,.3,1),transform .3s cubic-bezier(.16,1,.3,1),filter .3s,background .3s}
+  .boot-fail .bf-btn:hover{filter:brightness(1.1)}
+  .boot-fail .bf-btn:active{border-radius:999px;transform:scale(.96)}
+  .boot-fail .bf-btn.ghost{background:rgba(255,255,255,.14)}
+  .boot-fail .bf-row{display:flex;gap:9px;width:100%}
+  .boot-fail .bf-row .bf-btn{flex:1}
+</style>
+</head>
+<body>
+<div id="os">
+
+  <div id="boot"><img src="logo.png" alt="ShnukOS"></div>
+
+  <section id="welcome" hidden aria-label="приветствие">
+    <div class="wc-body">
+      <h1 class="wc-title">Добро пожаловать в ShnukOS!</h1>
+      <div class="wc-art" id="wcArt" role="img" aria-label="иллюстрация">
+        <img data-wc="0" alt="">
+        <img data-wc="1" alt="">
+        <img data-wc="2" alt="">
+      </div>
+    </div>
+    <div class="wc-foot">
+      <button class="btn btn-go" id="wcGo">Перейти в систему</button>
+    </div>
+  </section>
+
+  <main id="deck" hidden aria-label="главный экран">
+    <div class="bg" aria-hidden="true">
+      <div class="bg-vid" id="bgVid"></div>
+      <div class="bg-img" data-bgi="a"></div>
+      <div class="bg-img" data-bgi="b"></div>
+      <div class="bg-white" id="bgWhite"></div>
+      <div class="bg-glow" id="bgGlow"></div>
+      <div class="bg-grain"></div>
+    </div>
+    <span class="edge-flash l" aria-hidden="true"></span>
+    <span class="edge-flash r" aria-hidden="true"></span>
+    <div class="deck-scroll" id="deckScroll"></div>
+  </main>
+
+  <div id="apps"></div>
+
+  <button class="sys-btn sys-fs" id="fsBtn" aria-label="полный экран" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+      <path data-on d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/><path data-off d="M9 4V9H4M20 9H15V4M15 20V15H20M4 15H9V20"/>
+    </svg>
+  </button>
+
+  <button class="sys-btn sys-back" id="backBtn" hidden aria-label="назад">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+      <path data-back d="M14.5 5.5L8 12L14.5 18.5"/><path data-close d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5"/>
+    </svg>
+  </button>
+
+</div>
+<div id="sheets"></div>
+
+<script>
+(function(){
+  var edges = [].slice.call(document.querySelectorAll('.edge-flash'));
+  if (!edges.length) return;
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  var os = document.getElementById('os');
+  var level = 0, impulse = 0, running = false, prev = 0;
+  function paint(v){
+    var s = v <= 0 ? '0' : v.toFixed(4);
+    for (var i = 0; i < edges.length; i++) edges[i].style.opacity = s;
+  }
+  function muted(){ return reduce.matches || (os && os.dataset.motion === 'off'); }
+  function frame(now){
+    var dt = now - prev; prev = now;
+    if (!(dt > 0)) dt = 16;
+    if (dt > 64) dt = 64;
+    if (muted()){ level = 0; impulse = 0; paint(0); running = false; return; }
+    impulse *= Math.exp(-dt / 230);
+    var target = impulse;
+    var tau = target > level ? 55 : 200;
+    level += (target - level) * (1 - Math.exp(-dt / tau));
+    if (level < .002 && target < .002){ level = 0; impulse = 0; paint(0); running = false; return; }
+    paint(level > 1 ? 1 : level);
+    requestAnimationFrame(frame);
+  }
+  function kick(){
+    if (muted()) return;
+    impulse = 1;
+    if (running) return;
+    running = true; prev = performance.now();
+    requestAnimationFrame(frame);
+  }
+  paint(0);
+  document.addEventListener('shnuk:edge', kick);
+})();
+</script>
+
+<script>
+(function(){
+  var os = document.getElementById('os');
+  if (!os) return;
+  var pos = new WeakMap();
+  function set(hidden){ os.classList.toggle('syshide', !!hidden); }
+  document.addEventListener('scroll', function(e){
+    var el = e.target;
+    if (el === document) el = document.scrollingElement;
+    if (!el || typeof el.scrollTop !== 'number') return;
+    var y = el.scrollTop;
+    var p = pos.get(el);
+    pos.set(el, y);
+    if (p === undefined) return;
+    var d = y - p;
+    if (d > 6) { if (y > 40) set(true); }
+    else if (d < -6) set(false);
+    if (y <= 8) set(false);
+  }, true);
+  window.addEventListener('resize', function(){ set(false); });
+  new MutationObserver(function(){ os.classList.remove('syshide'); })
+    .observe(os, { attributes: true, attributeFilter: ['data-inApp', 'data-app'] });
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__BOT) return;
+  window.ShnukFail = function (title, text, list) {
+    var b = document.getElementById('boot');
+    if (!b) return;
+    b.classList.remove('out');
+    b.innerHTML = '<div class="boot-fail">' +
+      '<img src="logo.png" alt="">' +
+      '<b>' + String(title) + '</b>' +
+      '<p>' + String(text) + '</p>' +
+      (list && list.length ? '<code>' + list.join('\n') + '</code>' : '') +
+      '<div class="bf-row"><button class="bf-btn" id="bfRetry">перезагрузить</button>' +
+      '<button class="bf-btn ghost" id="bfReset">сбросить сборку</button></div></div>';
+    document.getElementById('bfRetry').onclick = function () { location.reload(); };
+    document.getElementById('bfReset').onclick = function () {
+      try { localStorage.removeItem('shnuk2-rev'); } catch (e) {}
+      var done = false, fin = function () { if (!done) { done = true; location.reload(); } };
+      setTimeout(fin, 1200);
+      try {
+        var r = indexedDB.deleteDatabase('shnuk2');
+        r.onsuccess = fin; r.onerror = fin; r.onblocked = fin;
+      } catch (e) { fin(); }
+    };
+  };
+  var s = document.createElement('script');
+  s.src = 'loader.js?v=' + Date.now();
+  s.onerror = function () {
+    window.ShnukFail('Нет загрузчика', 'Рядом с index.html не найден loader.js. Положите все файлы системы в одну папку.', ['loader.js']);
+  };
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
