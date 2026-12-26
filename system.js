@@ -9,12 +9,11 @@ window.Shnuk = window.Shnuk || {};
   const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   const DAY = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-  const AI_BG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 1400'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23141821'/%3E%3Cstop offset='.5' stop-color='%231d232e'/%3E%3Cstop offset='1' stop-color='%23080a0e'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='.72' cy='.22' r='.62'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='.26'/%3E%3Cstop offset='1' stop-color='%23ffffff' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cpattern id='p' width='64' height='64' patternUnits='userSpaceOnUse'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='.07'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='900' height='1400' fill='url(%23g)'/%3E%3Crect width='900' height='1400' fill='url(%23p)'/%3E%3Crect width='900' height='1400' fill='url(%23r)'/%3E%3Cg stroke='%23ffffff' stroke-opacity='.3' fill='none'%3E%3Cpath d='M120 700 300 520M120 700 300 880M300 520 520 700M300 880 520 700M520 700 720 520M520 700 720 880'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='.85'%3E%3Crect x='104' y='684' width='32' height='32'/%3E%3Crect x='284' y='504' width='32' height='32'/%3E%3Crect x='284' y='864' width='32' height='32'/%3E%3Crect x='504' y='684' width='32' height='32'/%3E%3Crect x='704' y='504' width='32' height='32'/%3E%3Crect x='704' y='864' width='32' height='32'/%3E%3C/g%3E%3C/svg%3E";
 
   const P = {
-    ai:'<path d="M12 3.4L13.9 9.1L19.6 11L13.9 12.9L12 18.6L10.1 12.9L4.4 11L10.1 9.1Z"/><circle cx="18.6" cy="5.4" r="1.5" fill="currentColor" stroke="none"/><circle cx="5.4" cy="17.6" r="1.2" fill="currentColor" stroke="none"/>',
     files:'<path d="M4 6H10L12 8H20V19H4Z"/><path d="M4 6H10L12 8H4Z" fill="currentColor" stroke="none"/>',
     gallery:'<rect x="4" y="5" width="16" height="14"/><path d="M4 16.5L9 11.5L13 15.5L16 12.5L20 16.5"/><circle cx="15.8" cy="9" r="1.7" fill="currentColor" stroke="none"/>',
+    ai:'<circle cx="12" cy="12" r="3.2"/><path d="M12 3.6V8.8M12 15.2V20.4M3.6 12H8.8M15.2 12H20.4"/><circle cx="12" cy="3.6" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="20.4" r="1.5" fill="currentColor" stroke="none"/><circle cx="3.6" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="20.4" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
     settings:'<path d="M4 7H20M4 12H20M4 17H20"/><rect x="6.6" y="5.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="14.2" y="10.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="9.4" y="15.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/>',
     rec:'<rect x="9.2" y="3.4" width="5.6" height="10.4" rx="2.8"/><path d="M6 11.4C6 14.7 8.7 17.4 12 17.4C15.3 17.4 18 14.7 18 11.4M12 17.4V20.6M9 20.6H15"/>',
     world:'<circle cx="12" cy="12" r="8.2"/><path d="M12 3.8C8.6 7.4 8.6 16.6 12 20.2C15.4 16.6 15.4 7.4 12 3.8Z"/><path d="M3.8 12H20.2"/>',
@@ -85,7 +84,7 @@ window.Shnuk = window.Shnuk || {};
       theme: 'light', haptics: true, brightness: 1, motion: true, blur: true, round: true,
       words: true, seconds: true, volume: .7, appVol: {},
       welcomeDone: false, realNotify: true,
-      cardOrder: ['ai', 'files', 'gallery', 'settings', 'rec', 'world', 'apps'],
+      cardOrder: ['files', 'gallery', 'ai', 'settings', 'rec', 'world', 'apps'],
       wall: 'video', keep: true
     };
     function fallback() { soft = true; mem = {}; Object.keys(KEY).forEach(k => mem[k] = new Map()); }
@@ -303,13 +302,13 @@ window.Shnuk = window.Shnuk || {};
 
   /* ---------- cards ---------- */
   const CARDS = {
-    ai:       { id: 'ai',       app: 'ai',       title: 'ShnukAI',            sub: 'Локальный ИИ-чат: WebLLM и LiteRT', img: AI_BG,        accent: '#e10600', icon: 'ai' },
-    files:    { id: 'files',    app: 'files',    title: 'Файловый менеджер', sub: 'Управляйте хранилищем ShnukOS', img: 'files.png',    accent: '#e10600', icon: 'files' },
-    gallery:  { id: 'gallery',  app: 'gallery',  title: 'Галерея',            sub: 'Снимки и видео системы',        img: 'photos.png',   accent: '#e10600', icon: 'gallery' },
+    files:    { id: 'files',    app: 'files',    title: 'Файловый менеджер', sub: 'Управляйте хранилищем ShnukOS', img: 'files.png',  accent: '#e10600', icon: 'files' },
+    gallery:  { id: 'gallery',  app: 'gallery',  title: 'Галерея',            sub: 'Снимки и видео системы',        img: 'photos.png', accent: '#e10600', icon: 'gallery' },
+    ai:       { id: 'ai',       app: 'ai',       title: 'ShnukAI',            sub: 'Локальная нейросеть внутри системы', img: 'ai.png', accent: '#e10600', icon: 'ai' },
     settings: { id: 'settings', app: 'settings', title: 'Настройки',          sub: 'Система под ваш вкус',          img: 'settings.png', accent: '#e10600', icon: 'settings' },
-    rec:      { id: 'rec',      app: 'rec',      title: 'Звукозапись',        sub: 'Пишите голос и звук вокруг',    img: 'rec.png',      accent: '#e10600', icon: 'rec' },
-    world:    { id: 'world',    app: 'world',    title: 'Shnuk World',        sub: 'Каталог программ сообщества',   img: 'world.png',    accent: '#e10600', icon: 'world' },
-    apps:     { id: 'apps',     app: 'world',    title: 'Мои программы',      sub: 'Установлено из Shnuk World',    img: 'world.png',    accent: '#e10600', icon: 'apps', list: true }
+    rec:      { id: 'rec',      app: 'rec',      title: 'Звукозапись',        sub: 'Пишите голос и звук вокруг',    img: 'rec.png',    accent: '#e10600', icon: 'rec' },
+    world:    { id: 'world',    app: 'world',    title: 'Shnuk World',        sub: 'Каталог программ сообщества',   img: 'world.png',  accent: '#e10600', icon: 'world' },
+    apps:     { id: 'apps',     app: 'world',    title: 'Мои программы',      sub: 'Установлено из Shnuk World',    img: 'world.png',  accent: '#e10600', icon: 'apps', list: true }
   };
   const ORDER_CARD = { id: 'order', title: 'Порядок карточек', accent: '#e10600', icon: 'order' };
   const HOME_CARD = { id: 'home', accent: '#e10600', icon: 'home' };
@@ -772,7 +771,10 @@ window.Shnuk = window.Shnuk || {};
           else if (i > to && k < i && k >= to) sh = s;
           r.style.transform = sh ? `translateY(${sh}px)` : '';
         });
-        setTimeout(() => { rows.forEach(r => { r.style.transform = ''; }); commit(i, to); }, 250);
+        setTimeout(() => {
+          rows.forEach(r => { r.style.transform = ''; });
+          commit(i, to);
+        }, 250);
       });
     });
   }
@@ -955,7 +957,6 @@ window.Shnuk = window.Shnuk || {};
     Wall.pause();
     haptic(10);
     metaColor();
-    if (params) def.onParams?.(inst, params);
   };
   sys.close = fast => {
     if (!sys.active) return;
@@ -1081,16 +1082,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     if (!d.app.name || typeof d.app.code !== 'string') throw new Error('в пакете нет названия или кода');
     return d.app;
   };
-  function loadAiApp() {
-    if (window.__shnukAI) return Promise.resolve();
-    return new Promise(res => {
-      const s = document.createElement('script');
-      s.src = 'app-ai.js?v=1';
-      s.onload = () => res();
-      s.onerror = () => res();
-      document.body.appendChild(s);
-    });
-  }
 
   /* ---------- notifications ---------- */
   async function notify({ app = 'system', title, body = '', silent = false }) {
@@ -1204,13 +1195,26 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     bus.emit('resize');
   }
 
+  /* ---------- дополнительные модули системы ---------- */
+  function ensureScript(src) {
+    return new Promise(res => {
+      if ([...document.scripts].some(s => (s.src || '').endsWith('/' + src) || (s.src || '').endsWith(src))) return res();
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => res();
+      s.onerror = () => res();
+      document.body.appendChild(s);
+    });
+  }
+
   /* ---------- boot ---------- */
   async function boot() {
     if (sys.booted) return; sys.booted = true;
     await DB.open();
     const rows = await DB.all('settings');
     sys.cfg = { ...DB.DEF };
-    rows.forEach(r => { if (r.key in sys.cfg || r.key.startsWith('uapp:') || r.key.startsWith('ai:')) sys.cfg[r.key] = r.value; });
+    rows.forEach(r => { if (r.key in sys.cfg || r.key.startsWith('uapp:')) sys.cfg[r.key] = r.value; });
     if (!Array.isArray(sys.cfg.cardOrder)) sys.cfg.cardOrder = [...DB.DEF.cardOrder];
     delete sys.cfg.cardOff; delete sys.cfg.format24; delete sys.cfg.wallPhoto; delete sys.cfg.wallBlur; delete sys.cfg.sound;
     if (!['video', 'wall1', 'wall2'].includes(sys.cfg.wall)) sys.cfg.wall = 'video';
@@ -1225,7 +1229,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     document.documentElement.dataset.theme = sys.cfg.theme;
     try { localStorage.setItem('shnuk2-theme', sys.cfg.theme); } catch (e) {}
 
-    await loadAiApp();
+    await ensureScript('app-ai.js');
     await loadApps();
     buildDeck();
     resize();
