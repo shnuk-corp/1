@@ -13,7 +13,7 @@ Shnuk.register({
         { id: 'clockset', kind: 'act', act: 'clock', label: 'Часы и обои', keys: 'часы обои слова цифры живые домики' }
       ] },
       { id: 'apps', name: 'Программы', icon: 'apps', sub: 'Что установлено в системе', banner: 'settings-apps-banner.png', items: [
-        { id: 'apps', kind: 'apps', keys: 'программы приложения установлено удалить world ai' }
+        { id: 'apps', kind: 'apps', keys: 'программы приложения установлено удалить world shnukai ии' }
       ] },
       { id: 'store', name: 'Хранилище', icon: 'storage', sub: 'Объём, файлы, сброс', banner: 'settings-store-banner.png', items: [
         { id: 'usage', kind: 'usage', keys: 'память объём занято indexeddb' },
@@ -101,7 +101,7 @@ Shnuk.register({
       const t = tag ? `<span class="res-sec">${esc(tag)}</span>` : '';
       if (i.kind === 'cards') return `<div class="row col" data-item="cards"><span class="row-line"><span class="row-label">Порядок карточек</span></span><div class="ord-list inapp" data-ord></div>${t}</div>`;
       if (i.kind === 'apps') {
-        const built = [{ id: 'files', name: 'Файлы' }, { id: 'gallery', name: 'Галерея' }, { id: 'ai', name: 'ShnukAI' }, { id: 'settings', name: 'Настройки' }, { id: 'rec', name: 'Звукозапись' }, { id: 'world', name: 'Shnuk World' }];
+        const built = [{ id: 'ai', name: 'ShnukAI' }, { id: 'files', name: 'Файлы' }, { id: 'gallery', name: 'Галерея' }, { id: 'rec', name: 'Звукозапись' }, { id: 'settings', name: 'Настройки' }, { id: 'world', name: 'Shnuk World' }];
         return `<div data-item="apps"><div class="ac-list">
           ${built.map(a => `<div class="ac-row"><span class="ac-main"><b>${esc(a.name)}</b><span>системная программа</span></span><button class="ib" data-open="${a.id}" aria-label="открыть">${icon('play')}</button></div>`).join('')}
           ${sys.userApps.map(a => `<div class="ac-row"><span class="ac-main"><b>${esc(a.name)}</b><span>${esc(a.kind || 'html')} · v${a.version || 1} · ${esc(a.source || 'local')}</span></span><button class="ib" data-open="${a.id}" aria-label="открыть">${icon('play')}</button><button class="ib" data-pack="${a.id}" aria-label="скачать">${icon('download')}</button><button class="ib danger" data-rm="${a.id}" aria-label="удалить">${icon('trash')}</button></div>`).join('')}
