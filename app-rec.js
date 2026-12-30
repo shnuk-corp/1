@@ -1,688 +1,262 @@
+/* ---------- локальные анимированные иконки диктофона ---------- */
+(() => {
+  if (Shnuk.ui && Shnuk.ui.rgi) return;
+  const R = {
+    mic: {
+      m: 'lift',
+      o: '<g class="gi-m"><rect x="9.2" y="3.4" width="5.6" height="10.4" rx="2.8"/><path d="M6 11.4c0 3.3 2.7 6 6 6s6-2.7 6-6M12 17.4v3.2M9 20.6h6"/></g>',
+      f: '<g class="gi-m"><rect x="9.2" y="3.4" width="5.6" height="10.4" rx="2.8"/><path d="M6 11.4c0 3.3 2.7 6 6 6s6-2.7 6-6M12 17.4v3.2M9 20.6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>'
+    },
+    /* стоп-квадрат без закруглений */
+    stop: { m: 'pop', o: '<rect x="6.5" y="6.5" width="11" height="11"/>', f: '<rect x="6.5" y="6.5" width="11" height="11"/>' },
+    check: { m: 'draw', o: '<path class="gi-m" d="M5 12.6l4.6 4.6L19 7.2"/>', f: '<path class="gi-m" d="M5 12.6l4.6 4.6L19 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' },
+    x: { m: 'turn', o: '<g class="gi-m"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></g>', f: '<g class="gi-m"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></g>' }
+  };
+  const rgi = (n, cls = '') => {
+    const d = R[n] || R.mic;
+    return `<svg class="gi${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" data-m="${d.m}" aria-hidden="true" focusable="false"><g class="gi-o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d.o}</g><g class="gi-f" fill="currentColor" stroke="none">${d.f}</g></svg>`;
+  };
+  function rrun(g) {
+    g.classList.remove('play'); void g.getBoundingClientRect().width;
+    g.classList.add('play', 'lit');
+    clearTimeout(g.__pt);
+    g.__pt = setTimeout(() => g.classList.remove('play', 'lit'), 760);
+  }
+  function rplay(host) { const g = host && host.querySelector && host.querySelector('.gi'); if (g) rrun(g); }
+  Shnuk.ui.rgi = rgi; Shnuk.ui.rgiPlay = rplay;
+  document.addEventListener('pointerdown', e => { const h = e.target && e.target.closest && e.target.closest('[data-ranim]'); if (h) rplay(h); }, true);
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.key !== ' ') return; const h = e.target && e.target.closest && e.target.closest('[data-ranim]'); if (h) rplay(h); }, true);
+})();
+
 Shnuk.register({
-  id: 'rec', name: 'Звукозапись',
+  id: 'rec', name: 'Звукозапись', accent: '#e10600',
   mount(root, ctx) {
     const { ui, db, sys } = ctx;
-    const { icon, esc, bytes, dur, plural, dateShort } = ui;
-    const S = { 
-      list: [], view: 'list', cur: null, urls: [], 
-      state: 'idle', ms: 0, t0: 0, tick: 0, 
-      stream: null, mr: null, chunks: [], 
-      ac: null, an: null, raf: 0, level: 0, 
-      peaks: [], disp: [], mime: '', 
-      undo: [], play: null, text: '',
-      asr: null, asrRestartCount: 0
-    };
-    const url = b => { const u = URL.createObjectURL(b); S.urls.push(u); return u; };
-    const stopAll = () => {
-      cancelAnimationFrame(S.raf); S.raf = 0;
-      clearInterval(S.tick); S.tick = 0;
-      stopAsr();
-      try { if (S.mr && S.mr.state === 'recording') S.mr.stop(); } catch (e) {}
-      try { S.stream?.getTracks().forEach(t => t.stop()); } catch (e) {}
-      try { S.ac?.close(); } catch (e) {}
-      S.stream = null; S.mr = null; S.ac = null; S.an = null;
-      try { S.play?.pause(); } catch (e) {}
-      S.play = null;
-    };
-    ctx.cleanup(() => { S.urls.forEach(u => URL.revokeObjectURL(u)); stopAll(); });
-    const supported = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    const { esc, pad, dateShort } = ui;
+    const rgi = ui.rgi;
 
-    /* ---------- устойчивое распознавание речи ---------- */
-    function startAsr() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return;
-      
-      // Сбрасываем счетчик перезапусков
-      S.asrRestartCount = 0;
-      
-      function spawnRecognition() {
-        if (S.state !== 'rec') return;
-        
-        try {
-          const r = new SR();
-          r.lang = 'ru-RU'; 
-          r.continuous = true; 
-          r.interimResults = true;
-          r.maxAlternatives = 1;
-          
-          let finalTranscript = '';
-          
-          r.onresult = e => {
-            let interim = '';
-            for (let i = e.resultIndex; i < e.results.length; i++) {
-              const transcript = e.results[i][0].transcript;
-              if (e.results[i].isFinal) {
-                finalTranscript += transcript + ' ';
-                S.text += transcript + ' ';
-              } else {
-                interim += transcript;
-              }
-            }
-            const el = root.querySelector('[data-asr]');
-            if (el) {
-              el.textContent = S.text + interim;
-              el.scrollTop = el.scrollHeight;
-            }
-          };
-          
-          r.onerror = e => {
-            if (e.error === 'no-speech' || e.error === 'audio-capture') {
-              // Игнорируем эти ошибки, продолжаем
-              return;
-            }
-            if (e.error === 'not-allowed') {
-              stopAsr();
-            }
-          };
-          
-          r.onend = () => {
-            if (S.state === 'rec' && S.asrRestartCount < 50) {
-              S.asrRestartCount++;
-              setTimeout(() => {
-                if (S.state === 'rec') {
-                  spawnRecognition();
-                }
-              }, 100);
-            }
-          };
-          
-          r.start();
-          S.asr = r;
-        } catch (e) {
-          console.error('ASR spawn error:', e);
+    const ruErr = e => {
+      const m = String(e && e.message || e || '');
+      if (/[а-яё]/i.test(m)) return m;
+      if (/not-allowed|permission|denied|NotAllowed/i.test(m)) return 'микрофон недоступен: нет разрешения';
+      if (/notfound|not-found|devices/i.test(m)) return 'микрофон не найден';
+      if (/mediarecorder|unsupported/i.test(m)) return 'браузер не умеет записывать звук';
+      return 'запись не получилась';
+    };
+
+    const REC = { mr: null, stream: null, chunks: [], t0: 0, acc: 0, timer: 0, raf: 0, ac: null, an: null, hist: [], busy: false };
+    let state = 'idle';
+    const URLS = new Map();
+    const P = { audio: null, id: null };
+
+    root.innerHTML = `<div class="rec-studio">
+      <div class="rec-mid" data-mid style="flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"></div>
+      <div class="rec-ctrl" style="margin-top:auto">
+        <button class="rc-main" data-rec data-ranim aria-label="записать">${rgi('mic')}</button>
+      </div>
+    </div>`;
+    const mid = root.querySelector('[data-mid]');
+    const btn = root.querySelector('[data-rec]');
+
+    const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+
+    /* ---------- прослушивание ---------- */
+    function stopPlay() { if (P.audio) { try { P.audio.pause(); } catch (e) {} } P.audio = null; P.id = null; }
+    function rowUrl(r) { let u = URLS.get(r.id); if (!u) { u = URL.createObjectURL(r.blob); URLS.set(r.id, u); } return u; }
+    async function loadRows() {
+      const all = await db.all('files');
+      return all.filter(f => f.kind === 'audio' && f.source === 'rec').sort((a, b) => b.createdAt - a.createdAt);
+    }
+    function paintPlay() {
+      mid.querySelectorAll('.rec-row').forEach(row => {
+        const on = row.dataset.id === P.id && P.audio && !P.audio.paused;
+        row.classList.toggle('on', on);
+        const ic = row.querySelector('.rec-ric');
+        if (ic) ic.innerHTML = on ? '<span class="pp-pause"><i></i><i></i></span>' : '<span class="pp-play"></span>';
+      });
+    }
+    function toggleRow(r) {
+      if (P.id === r.id && P.audio) {
+        if (P.audio.paused) P.audio.play().catch(() => {}); else P.audio.pause();
+        paintPlay(); return;
+      }
+      stopPlay();
+      const a = new Audio(rowUrl(r));
+      P.audio = a; P.id = r.id;
+      a.addEventListener('play', paintPlay);
+      a.addEventListener('pause', paintPlay);
+      a.addEventListener('ended', paintPlay);
+      a.addEventListener('error', () => { stopPlay(); paintPlay(); });
+      a.play().catch(() => { stopPlay(); paintPlay(); });
+      paintPlay();
+      ui.haptic(6);
+    }
+
+    /* ---------- простой: только список записей ---------- */
+    function idle(rows) {
+      state = 'idle';
+      stopPlay();
+      btn.innerHTML = rgi('mic');
+      btn.setAttribute('aria-label', 'записать');
+      btn.classList.remove('live');
+      btn.disabled = false;
+      const list = rows || [];
+      mid.innerHTML = `<div class="rec-idle"><div class="rec-list scroll">${list.map(r => `<button class="rec-row" data-id="${esc(r.id)}">
+        <span class="rec-ric"><span class="pp-play"></span></span>
+        <span class="rec-main"><b>${esc(r.name)}</b><span>${dateShort(r.createdAt)} · ${fmt(r.ms || 0)}</span></span>
+      </button>`).join('')}</div></div>`;
+      mid.querySelectorAll('.rec-row').forEach(row => {
+        const r = list.find(x => x.id === row.dataset.id);
+        if (r) row.addEventListener('click', () => toggleRow(r));
+      });
+    }
+    async function refreshIdle() {
+      const rows = await loadRows();
+      if (state !== 'rec') idle(rows);
+    }
+    function flash(icon, text, bad) {
+      stopPlay();
+      mid.innerHTML = `<div class="rec-flash">${rgi(icon)}<b>${esc(text)}</b></div>`;
+      const g = mid.querySelector('.gi');
+      if (g) { g.style.width = '44px'; g.style.height = '44px'; g.style.color = bad ? 'var(--red)' : 'var(--green)'; g.classList.add('play', 'lit'); }
+      /* всегда возвращаем список, даже если состояние ещё «saving» */
+      setTimeout(() => { refreshIdle(); }, 1100);
+    }
+
+    /* ---------- волна: серая и медленная ---------- */
+    const WAVE_COLS = 44, WAVE_STEP = 130;
+    function drawWave() {
+      const cv = mid.querySelector('[data-wave]'); if (!cv) return;
+      const card = cv.parentElement;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.max(1, card.clientWidth * dpr);
+      cv.height = Math.max(1, card.clientHeight * dpr);
+      const g = cv.getContext('2d');
+      const dark = ui.isDark();
+      const COL = dark ? 'rgba(240,240,240,.40)' : 'rgba(10,10,10,.30)';
+      let lastPush = 0;
+      cancelAnimationFrame(REC.raf);
+      const loop = now => {
+        REC.raf = requestAnimationFrame(loop);
+        const W = cv.width, H = cv.height;
+        g.clearRect(0, 0, W, H);
+        let lvl = 0;
+        if (REC.an) {
+          const buf = new Uint8Array(REC.an.fftSize);
+          REC.an.getByteTimeDomainData(buf);
+          let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+          lvl = Math.sqrt(s / buf.length);
         }
-      }
-      
-      spawnRecognition();
-    }
-    
-    function stopAsr() {
-      if (S.asr) {
-        try { 
-          S.asr.onend = null;
-          S.asr.onerror = null;
-          S.asr.onresult = null;
-          S.asr.stop(); 
-        } catch (e) {}
-        S.asr = null;
-      }
-      S.asrRestartCount = 0;
-    }
-
-    root.innerHTML = `<div class="ap rec-app"><div class="ap-body scroll" data-body></div></div>`;
-    const body = root.querySelector('[data-body]');
-
-    async function load() { 
-      S.list = (await db.all('files')).filter(f => f.kind === 'audio').sort((a, b) => b.createdAt - a.createdAt); 
-    }
-
-    function shell() { 
-      S.view = 'list'; 
-      S.cur = null; 
-      ctx.nav('close'); 
-      paint(); 
-    }
-    
-    function paint() {
-      const total = S.list.reduce((s, f) => s + (f.ms || 0), 0);
-      body.innerHTML = `<div class="rec-cta"><button class="rec-big" data-new aria-label="записать">${icon('rec')}</button>
-        <div class="rec-cta-t"><b>Записать звук</b><span>${S.list.length ? S.list.length + ' ' + plural(S.list.length, ['запись', 'записи', 'записей']) + ' · ' + dur(total) : 'Речь распознаётся сама и появится на экране.'}</span></div></div>
-        ${S.undo.length ? `<div class="undo"><span>Удалено ${S.undo.length} ${plural(S.undo.length, ['запись', 'записи', 'записей'])}</span><button data-undo>вернуть</button></div>` : ''}
-        <div class="list" data-list></div>`;
-      
-      body.querySelectorAll('[data-new]').forEach(b => b.addEventListener('click', studio));
-      body.querySelector('[data-undo]')?.addEventListener('click', async () => {
-        for (const f of S.undo) await db.put('files', f);
-        S.undo = []; 
-        await load(); 
-        Shnuk.bus.emit('files'); 
-        paint();
-      });
-      
-      const box = body.querySelector('[data-list]');
-      if (!S.list.length) {
-        box.innerHTML = `<div class="empty">${icon('music')}<b>Записей пока нет</b><span>Нажмите красную кнопку — волна и распознанный текст появятся сразу.</span></div>`;
-        return;
-      }
-      
-      box.innerHTML = S.list.map(f => `<div class="lrow" data-id="${f.id}">
-        <button class="lplay" data-play="${f.id}" aria-label="играть">${icon('play')}</button>
-        <button class="lmain" data-open="${f.id}"><b>${esc(f.name)}</b><span>${dur(f.ms || 0)} · ${dateShort(f.createdAt)}</span></button>
-        <button class="ib" data-info="${f.id}" aria-label="о записи">${icon('info')}</button></div>`).join('');
-      
-      box.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => detail(b.dataset.open)));
-      box.querySelectorAll('[data-info]').forEach(b => b.addEventListener('click', () => info(b.dataset.info)));
-      box.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', () => togglePlay(b.dataset.play, b)));
-    }
-    
-    function togglePlay(id, btn) {
-      const f = S.list.find(x => x.id === id); 
-      if (!f) return;
-      
-      if (S.play && S.play.dataset.id === id && !S.play.paused) { 
-        S.play.pause(); 
-        btn.innerHTML = icon('play'); 
-        return; 
-      }
-      
-      try { S.play?.pause(); } catch (e) {}
-      body.querySelectorAll('[data-play]').forEach(x => x.innerHTML = icon('play'));
-      
-      const a = new Audio(url(f.blob));
-      a.dataset.id = id; 
-      S.play = a;
-      
-      a.addEventListener('ended', () => { btn.innerHTML = icon('play'); });
-      a.addEventListener('error', () => { btn.innerHTML = icon('play'); });
-      a.play().then(() => { btn.innerHTML = icon('pause'); }).catch(() => { btn.innerHTML = icon('play'); });
-    }
-    
-    function info(id) {
-      const f = S.list.find(x => x.id === id); 
-      if (!f) return;
-      
-      const el = document.createElement('div');
-      el.innerHTML = `<div class="fm-infohead"><span class="fm-infoic">${icon('music')}</span><b>${esc(f.name)}</b></div>
-        <div class="ac-list">
-          <div class="ac-row"><span class="ac-main"><b>Длительность</b><span>${dur(f.ms || 0)}</span></span></div>
-          <div class="ac-row"><span class="ac-main"><b>Размер</b><span>${bytes(f.size || 0)}</span></span></div>
-          <div class="ac-row"><span class="ac-main"><b>Создана</b><span>${dateShort(f.createdAt)}</span></span></div>
-          <div class="ac-row"><span class="ac-main"><b>Формат</b><span>${esc(f.mime || 'audio/webm')}</span></span></div>
-          <div class="ac-row"><span class="ac-main"><b>Где лежит</b><span>ShnukOS / downloads</span></span></div>
-          ${f.asr ? `<div class="ac-row"><span class="ac-main"><b>Распознанная речь</b><span>${esc(f.asr)}</span></span></div>` : ''}
-        </div>`;
-      
-      ui.sheet({ 
-        title: 'О записи', 
-        accent: '#e10600', 
-        body: el, 
-        actions: [
-          { label: 'закрыть', kind: 'ghost' },
-          { label: 'скачать', kind: 'ghost', fn: c => { ui.download(f.name, f.blob); c(); } },
-          { label: 'удалить', kind: 'ghost', fn: c => { c(); removeOne(f); } }
-        ] 
-      });
-    }
-    
-    function removeOne(f) {
-      ui.confirm('Удалить запись', `«${f.name}» будет удалена. Сразу после удаления её можно вернуть.`, 'удалить', async () => {
-        S.undo = [f]; 
-        await db.del('files', f.id); 
-        Shnuk.bus.emit('files');
-        await load(); 
-        shell();
-      }, '#e10600');
-    }
-
-    function studio() {
-      S.view = 'studio'; 
-      ctx.nav('back');
-      S.state = 'idle'; 
-      S.ms = 0; 
-      S.peaks = []; 
-      S.disp = []; 
-      S.chunks = []; 
-      S.text = '';
-      
-      body.innerHTML = `<div class="rec-studio">
-        <div class="rec-time" data-time>0:00</div>
-        <div class="rec-wave-wrap"><canvas class="rec-wave" data-wave></canvas></div>
-        <div class="rec-asr-card">
-          <div class="rec-asr-label">Расшифровка</div>
-          <div class="rec-asr scroll" data-asr></div>
-        </div>
-        <div class="rec-ctrl">
-          <button class="rc-btn" data-cancel disabled>${icon('close')}<span>сброс</span></button>
-          <button class="rc-main" data-toggle>${icon('rec')}<span>запись</span></button>
-          <button class="rc-btn" data-pause disabled>${icon('pause')}<span>пауза</span></button>
-        </div>
-      </div>`;
-      
-      const cv = body.querySelector('[data-wave]');
-      const timeEl = body.querySelector('[data-time]');
-      const bT = body.querySelector('[data-toggle]');
-      const bP = body.querySelector('[data-pause]');
-      const bC = body.querySelector('[data-cancel]');
-
-      const fit = () => { 
-        const r = cv.getBoundingClientRect(); 
-        const dpr = Math.min(2, devicePixelRatio || 1); 
-        cv.width = Math.max(1, r.width * dpr); 
-        cv.height = Math.max(1, r.height * dpr); 
+        if (now - lastPush >= WAVE_STEP) { lastPush = now; REC.hist.push(lvl); if (REC.hist.length > WAVE_COLS) REC.hist.shift(); }
+        const bw = W / WAVE_COLS;
+        g.fillStyle = COL;
+        for (let i = 0; i < REC.hist.length; i++) {
+          const h = Math.max(H * .07, Math.min(H * .9, REC.hist[i] * H * 2.8));
+          g.fillRect(i * bw + bw * .24, (H - h) / 2, bw * .52, h);
+        }
       };
-      fit();
-      const ro = new ResizeObserver(fit); 
-      ro.observe(cv);
-      ctx.cleanup(() => ro.disconnect());
-
-      function draw() {
-        const x = cv.getContext('2d'), w = cv.width, h = cv.height;
-        x.clearRect(0, 0, w, h);
-        const n = Math.max(40, Math.floor(w / (6 * (devicePixelRatio || 1))));
-        const data = S.peaks.slice(-n);
-        while (S.disp.length < n) S.disp.push(0);
-        if (S.disp.length > n) S.disp = S.disp.slice(-n);
-        const bw = w / n;
-        
-        for (let i = 0; i < n; i++) {
-          const t = data[i] ?? 0;
-          S.disp[i] += (t - S.disp[i]) * 0.22;
-          const v = S.disp[i];
-          if (v <= .012) continue;
-          const bh = Math.max(3, v * h * .92);
-          
-          // Градиент для более красивого вида
-          const gradient = x.createLinearGradient(0, (h - bh) / 2, 0, (h + bh) / 2);
-          if (S.state === 'rec') {
-            gradient.addColorStop(0, `rgba(225, 6, 0, ${(.5 + v * .5).toFixed(3)})`);
-            gradient.addColorStop(1, `rgba(225, 6, 0, ${(.2 + v * .3).toFixed(3)})`);
-          } else {
-            gradient.addColorStop(0, `rgba(10, 12, 16, ${(.4 + v * .4).toFixed(3)})`);
-            gradient.addColorStop(1, `rgba(10, 12, 16, ${(.15 + v * .2).toFixed(3)})`);
-          }
-          
-          x.fillStyle = gradient;
-          const xx = i * bw + bw * .2;
-          const yy = (h - bh) / 2;
-          const ww = bw * .6;
-          
-          x.beginPath();
-          if (x.roundRect) {
-            x.roundRect(xx, yy, ww, bh, ww / 2);
-          } else {
-            x.rect(xx, yy, ww, bh);
-          }
-          x.fill();
-        }
-        S.raf = requestAnimationFrame(draw);
-      }
-      S.raf = requestAnimationFrame(draw);
-
-      function sample() {
-        if (!S.an) return;
-        const buf = new Uint8Array(S.an.fftSize);
-        S.an.getByteTimeDomainData(buf);
-        let peak = 0;
-        for (let i = 0; i < buf.length; i++) {
-          peak = Math.max(peak, Math.abs(buf[i] - 128) / 128);
-        }
-        S.level = S.level * .6 + peak * .4;
-        S.peaks.push(Math.min(1, S.level * 1.8));
-        if (S.peaks.length > 900) S.peaks.shift();
-      }
-      
-      function setTime() {
-        const ms = S.ms + (S.state === 'rec' ? Date.now() - S.t0 : 0);
-        timeEl.textContent = dur(ms);
-      }
-      
-      let blob = null;
-      
-      function finish() {
-        blob = new Blob(S.chunks, { type: S.mime || 'audio/webm' });
-        
-        // Создаем кастомный плеер вместо системного
-        const playerHtml = createCustomPlayer(blob, S.peaks);
-        const playerContainer = document.createElement('div');
-        playerContainer.className = 'rec-player';
-        playerContainer.innerHTML = playerHtml;
-        
-        body.querySelector('.rec-wave-card').after(playerContainer);
-        
-        const save = document.createElement('div');
-        save.className = 'rec-save';
-        save.innerHTML = `<button class="btn" data-save>${icon('save')}сохранить</button>`;
-        body.querySelector('.rec-studio').insertBefore(save, body.querySelector('.rec-ctrl'));
-        
-        setupCustomPlayer(playerContainer, blob);
-        
-        save.querySelector('[data-save]').addEventListener('click', async () => {
-          if (!blob) return;
-          const d = new Date();
-          const ext = /mp4/.test(S.mime) ? 'm4a' : /ogg/.test(S.mime) ? 'ogg' : 'webm';
-          const name = `запись ${d.getFullYear()}-${ui.pad(d.getMonth() + 1)}-${ui.pad(d.getDate())} ${ui.pad(d.getHours())}-${ui.pad(d.getMinutes())}-${ui.pad(d.getSeconds())}.${ext}`;
-          
-          await db.put('files', { 
-            id: ui.uid(), 
-            kind: 'audio', 
-            name, 
-            mime: S.mime || 'audio/webm', 
-            blob, 
-            size: blob.size, 
-            ms: S.ms, 
-            asr: S.text || '', 
-            peaks: S.peaks.filter((_, i) => i % 4 === 0).slice(0, 240).map(v => Math.round(v * 100)), 
-            createdAt: Date.now(), 
-            source: 'rec' 
-          });
-          
-          Shnuk.bus.emit('files');
-          await sys.notify({ 
-            app: 'rec', 
-            title: 'Запись сохранена', 
-            body: `${name} · ${dur(S.ms)}`, 
-            silent: true 
-          });
-          
-          stopAll(); 
-          await load(); 
-          shell();
-        });
-      }
-      
-      function createCustomPlayer(blob, peaks) {
-        const bars = (peaks.length ? peaks : Array.from({ length: 56 }, () => 18))
-          .map(v => `<i style="height:${Math.max(4, v)}%"></i>`).join('');
-        
-        return `
-          <div class="custom-player">
-            <button class="cp-play" data-play>${icon('play')}</button>
-            <div class="cp-wave">
-              <div class="cp-wave-bg">${bars}</div>
-              <div class="cp-wave-fill" data-fill>${bars}</div>
-            </div>
-            <div class="cp-time">
-              <span data-current>0:00</span>
-              <span data-total>0:00</span>
-            </div>
-          </div>
-        `;
-      }
-      
-      function setupCustomPlayer(container, blob) {
-        const audio = new Audio(url(blob));
-        const playBtn = container.querySelector('[data-play]');
-        const fill = container.querySelector('[data-fill]');
-        const currentTime = container.querySelector('[data-current]');
-        const totalTime = container.querySelector('[data-total]');
-        const wave = container.querySelector('.cp-wave');
-        
-        audio.addEventListener('loadedmetadata', () => {
-          totalTime.textContent = dur(audio.duration);
-        });
-        
-        audio.addEventListener('timeupdate', () => {
-          const progress = (audio.currentTime / audio.duration) * 100;
-          fill.style.clipPath = `inset(0 ${100 - progress}% 0 0)`;
-          currentTime.textContent = dur(audio.currentTime);
-        });
-        
-        audio.addEventListener('ended', () => {
-          playBtn.innerHTML = icon('play');
-        });
-        
-        playBtn.addEventListener('click', () => {
-          if (audio.paused) {
-            audio.play();
-            playBtn.innerHTML = icon('pause');
-          } else {
-            audio.pause();
-            playBtn.innerHTML = icon('play');
-          }
-        });
-        
-        wave.addEventListener('click', (e) => {
-          const rect = wave.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const percent = x / rect.width;
-          audio.currentTime = audio.duration * percent;
-        });
-      }
-      
-      async function start() {
-        if (!supported()) return;
-        
-        try { 
-          S.stream = await navigator.mediaDevices.getUserMedia({ 
-            audio: { 
-              echoCancellation: true, 
-              noiseSuppression: true 
-            } 
-          }); 
-        } catch (e) { 
-          return; 
-        }
-        
-        const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
-        S.mime = types.find(t => window.MediaRecorder.isTypeSupported?.(t)) || '';
-        
-        try { 
-          S.mr = new MediaRecorder(S.stream, S.mime ? { mimeType: S.mime } : undefined); 
-        } catch (e) { 
-          S.mr = new MediaRecorder(S.stream); 
-        }
-        
-        S.chunks = [];
-        S.mr.addEventListener('dataavailable', e => { 
-          if (e.data?.size) S.chunks.push(e.data); 
-        });
-        S.mr.addEventListener('stop', () => { 
-          if (S.state !== 'idle') finish(); 
-        });
-        S.mr.start(250);
-        
-        try {
-          S.ac = new (window.AudioContext || window.webkitAudioContext)();
-          const src = S.ac.createMediaStreamSource(S.stream);
-          S.an = S.ac.createAnalyser(); 
-          S.an.fftSize = 1024; 
-          src.connect(S.an);
-        } catch (e) {}
-        
-        S.state = 'rec'; 
-        S.t0 = Date.now(); 
-        S.peaks = []; 
-        S.disp = [];
-        
-        clearInterval(S.tick);
-        S.tick = setInterval(() => { 
-          sample(); 
-          setTime(); 
-        }, 60);
-        
-        startAsr();
-        
-        bT.innerHTML = icon('stop') + '<span>стоп</span>';
-        bT.classList.add('live');
-        bP.disabled = false; 
-        bC.disabled = false;
-        
-        ui.haptic(12);
-      }
-      
-      function pause() {
-        if (S.state === 'rec') {
-          S.ms += Date.now() - S.t0;
-          try { S.mr.pause(); } catch (e) {}
-          stopAsr();
-          S.state = 'pause';
-          bP.innerHTML = icon('play') + '<span>дальше</span>';
-          clearInterval(S.tick); 
-          S.tick = setInterval(setTime, 200);
-        } else if (S.state === 'pause') {
-          try { S.mr.resume(); } catch (e) {}
-          S.state = 'rec'; 
-          S.t0 = Date.now();
-          bP.innerHTML = icon('pause') + '<span>пауза</span>';
-          clearInterval(S.tick); 
-          S.tick = setInterval(() => { 
-            sample(); 
-            setTime(); 
-          }, 60);
-          startAsr();
-        }
-      }
-      
-      function stop() {
-        if (S.state === 'rec') S.ms += Date.now() - S.t0;
-        S.state = 'done';
-        clearInterval(S.tick); 
-        S.tick = 0;
-        stopAsr();
-        
-        try { S.mr.stop(); } catch (e) { finish(); }
-        try { S.stream?.getTracks().forEach(t => t.stop()); } catch (e) {}
-        try { S.ac?.close(); } catch (e) {}
-        S.an = null;
-        
-        bT.classList.remove('live');
-        bT.innerHTML = icon('rec') + '<span>заново</span>';
-        bP.disabled = true;
-        setTime();
-      }
-      
-      bT.addEventListener('click', () => {
-        if (S.state === 'idle' || S.state === 'done') {
-          body.querySelector('.rec-player')?.remove();
-          body.querySelector('.rec-save')?.remove();
-          S.ms = 0; 
-          S.text = '';
-          const asr = body.querySelector('[data-asr]'); 
-          if (asr) asr.textContent = '';
-          start();
-        } else {
-          stop();
-        }
-      });
-      
-      bP.addEventListener('click', pause);
-      bC.addEventListener('click', () => { 
-        stopAll(); 
-        studio(); 
-      });
+      REC.raf = requestAnimationFrame(loop);
     }
 
-    function detail(id) {
-      const f = S.list.find(x => x.id === id); 
-      if (!f) return;
-      
-      S.view = 'detail'; 
-      S.cur = id; 
-      ctx.nav('back');
-      
-      const peaks = Array.isArray(f.peaks) ? f.peaks : [];
-      const playerHtml = createCustomPlayerForDetail(f.blob, peaks);
-      
-      body.innerHTML = `<div class="rec-detail">
-        ${playerHtml}
-        ${f.asr ? `<div class="rec-asr-card"><div class="rec-asr-label">Расшифровка</div><div class="rec-asr static">${esc(f.asr)}</div></div>` : ''}
-        <div class="toolbar">
-          <button class="btn sm ghost" data-ren>${icon('edit')}переименовать</button>
-          <button class="btn sm ghost" data-dl>${icon('download')}скачать</button>
-        </div>
-      </div>`;
-      
-      setupCustomPlayerForDetail(body.querySelector('.custom-player'), f.blob);
-      
-      body.querySelector('[data-dl]').addEventListener('click', () => ui.download(f.name, f.blob));
-      body.querySelector('[data-ren]').addEventListener('click', () => {
-        const el = document.createElement('div');
-        el.innerHTML = `<input class="input" data-n value="${esc(f.name)}" maxlength="90">`;
-        ui.sheet({ 
-          title: 'Переименовать', 
-          accent: '#e10600', 
-          body: el, 
-          actions: [
-            { 
-              label: 'отмена', 
-              kind: 'ghost' 
-            }, 
-            { 
-              label: 'сохранить', 
-              fn: async c => { 
-                const v = el.querySelector('[data-n]').value.trim(); 
-                if (v) { 
-                  f.name = v; 
-                  await db.put('files', f); 
-                  Shnuk.bus.emit('files'); 
-                  await load(); 
-                  detail(id); 
-                } 
-                c(); 
-              } 
-            }
-          ] 
-        });
-      });
+    /* ---------- запись ---------- */
+    async function start() {
+      if (REC.busy || state === 'rec') return;
+      REC.busy = true;
+      stopPlay();
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      catch (e) { REC.busy = false; flash('x', ruErr(e), true); return; }
+      let mr;
+      try {
+        const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', ''].find(t => !t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t)));
+        mr = mime ? new MediaRecorder(stream, mime ? { mimeType: mime } : undefined) : new MediaRecorder(stream);
+      } catch (e) { stream.getTracks().forEach(t => t.stop()); REC.busy = false; flash('x', ruErr(e), true); return; }
+      REC.mr = mr; REC.stream = stream; REC.chunks = []; REC.hist = [];
+      REC.t0 = Date.now(); REC.acc = 0;
+      mr.ondataavailable = ev => { if (ev.data && ev.data.size) REC.chunks.push(ev.data); };
+      mr.onstop = finish;
+      mr.start(250);
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        REC.ac = new AC();
+        const src = REC.ac.createMediaStreamSource(stream);
+        REC.an = REC.ac.createAnalyser(); REC.an.fftSize = 512;
+        src.connect(REC.an);
+      } catch (e) { REC.an = null; }
+      state = 'rec';
+      mid.innerHTML = `<span class="rec-time" data-t>00:00</span>
+        <div class="rec-wave-card" style="width:100%"><canvas class="rec-wave" data-wave></canvas></div>`;
+      btn.innerHTML = rgi('stop');
+      btn.setAttribute('aria-label', 'остановить и сохранить');
+      btn.classList.add('live');
+      REC.busy = false;
+      clearInterval(REC.timer);
+      REC.timer = setInterval(() => { const el = mid.querySelector('[data-t]'); if (el) el.textContent = fmt(REC.acc + (Date.now() - REC.t0)); }, 200);
+      drawWave();
+      ui.haptic(12);
     }
-    
-    function createCustomPlayerForDetail(blob, peaks) {
-      const bars = (peaks.length ? peaks : Array.from({ length: 56 }, () => 18))
-        .map(v => `<i style="height:${Math.max(4, v)}%"></i>`).join('');
-      
-      return `
-        <div class="custom-player">
-          <button class="cp-play" data-play>${icon('play')}</button>
-          <div class="cp-wave">
-            <div class="cp-wave-bg">${bars}</div>
-            <div class="cp-wave-fill" data-fill>${bars}</div>
-          </div>
-          <div class="cp-time">
-            <span data-current>0:00</span>
-            <span data-total>0:00</span>
-          </div>
-        </div>
-      `;
+    function stop() {
+      if (state !== 'rec' || !REC.mr) return;
+      REC.acc += Date.now() - REC.t0;
+      clearInterval(REC.timer); REC.timer = 0;
+      cancelAnimationFrame(REC.raf);
+      state = 'saving';
+      btn.disabled = true;
+      try { REC.mr.stop(); } catch (e) { finish(); }
     }
-    
-    function setupCustomPlayerForDetail(container, blob) {
-      const audio = new Audio(url(blob));
-      const playBtn = container.querySelector('[data-play]');
-      const fill = container.querySelector('[data-fill]');
-      const currentTime = container.querySelector('[data-current]');
-      const totalTime = container.querySelector('[data-total]');
-      const wave = container.querySelector('.cp-wave');
-      
-      audio.addEventListener('loadedmetadata', () => {
-        totalTime.textContent = dur(audio.duration);
-      });
-      
-      audio.addEventListener('timeupdate', () => {
-        const progress = (audio.currentTime / audio.duration) * 100;
-        fill.style.clipPath = `inset(0 ${100 - progress}% 0 0)`;
-        currentTime.textContent = dur(audio.currentTime);
-      });
-      
-      audio.addEventListener('ended', () => {
-        playBtn.innerHTML = icon('play');
-      });
-      
-      playBtn.addEventListener('click', () => {
-        if (audio.paused) {
-          audio.play();
-          playBtn.innerHTML = icon('pause');
-        } else {
-          audio.pause();
-          playBtn.innerHTML = icon('play');
-        }
-      });
-      
-      wave.addEventListener('click', (e) => {
-        const rect = wave.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const percent = x / rect.width;
-        audio.currentTime = audio.duration * percent;
-      });
+    function hardStop() {
+      clearInterval(REC.timer); REC.timer = 0;
+      cancelAnimationFrame(REC.raf);
+      if (REC.mr) { try { REC.mr.onstop = null; REC.mr.stop(); } catch (e) {} }
+      if (REC.stream) REC.stream.getTracks().forEach(t => t.stop());
+      if (REC.ac) { try { REC.ac.close(); } catch (e) {} }
+      REC.mr = null; REC.stream = null; REC.ac = null; REC.an = null;
+    }
+    async function finish() {
+      const mr = REC.mr, stream = REC.stream, ms = REC.acc, chunks = REC.chunks.slice();
+      hardStop();
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      state = 'idle';
+      const mime = (mr && mr.mimeType) || 'audio/webm';
+      const blob = new Blob(chunks, { type: mime });
+      if (!blob.size || ms < 400) { flash('x', 'слишком коротко', true); return; }
+      const peaks = await computePeaks(blob);
+      const d = new Date();
+      const name = `запись-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${mime.includes('mp4') ? '.m4a' : '.webm'}`;
+      await db.put('files', { id: ui.uid(), kind: 'audio', name, mime, blob, size: blob.size, createdAt: Date.now(), source: 'rec', ms, peaks });
+      Shnuk.bus.emit('files', { from: 'rec' });
+      flash('check', 'сохранено');
+      ui.haptic(10);
+    }
+    async function computePeaks(blob) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ac = new AC();
+        const ab = await blob.arrayBuffer();
+        const buf = await ac.decodeAudioData(ab.slice(0));
+        const data = buf.getChannelData(0);
+        const N = 56, out = [], step = Math.floor(data.length / N) || 1;
+        for (let i = 0; i < N; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step && j < data.length; j += 8) m = Math.max(m, Math.abs(data[j])); out.push(Math.round(12 + m * 82)); }
+        ac.close();
+        return out;
+      } catch (e) { return null; }
     }
 
-    load().then(shell);
-    ctx.on('files', async () => { 
-      if (S.view === 'list') { 
-        await load(); 
-        paint(); 
-      } 
+    btn.addEventListener('click', () => { state === 'rec' ? stop() : start(); });
+
+    ctx.cleanup(() => {
+      hardStop(); stopPlay();
+      URLS.forEach(u => URL.revokeObjectURL(u)); URLS.clear();
     });
-    
-    return { 
-      mode: 'close', 
-      back() { 
-        if (S.view !== 'list') { 
-          stopAll(); 
-          shell(); 
-          return true; 
-        } 
-        return false; 
-      } 
+    refreshIdle();
+
+    return {
+      mode: 'close',
+      back() {
+        if (state === 'rec') { hardStop(); state = 'idle'; refreshIdle(); return true; }
+        if (P.audio && !P.audio.paused) { stopPlay(); paintPlay(); return true; }
+        return false;
+      }
     };
   },
   onBack(i) { return i.back(); }

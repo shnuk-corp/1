@@ -74,72 +74,69 @@ window.Shnuk = window.Shnuk || {};
     } else if (t.dataset.wc !== undefined) t.classList.add('miss');
   }, true);
 
-  /* ---------- анимированные иконки системных кнопок ---------- */
-  const SICON = {
-    back: {
-      m: 'slide',
-      o: '<path d="M14.6 5.6L8.2 12l6.4 6.4"/>',
-      f: '<path d="M15.2 4.8l1.7 1.7-5.5 5.5 5.5 5.5-1.7 1.7L8 12z"/>'
-    },
-    close: {
-      m: 'turn',
-      o: '<path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/>',
-      f: '<path d="M7.6 5.9L12 10.3l4.4-4.4 1.7 1.7L13.7 12l4.4 4.4-1.7 1.7L12 13.7l-4.4 4.4-1.7-1.7L10.3 12 5.9 7.6z"/>'
-    },
-    fsOff: {
-      m: 'burst',
-      o: '<path d="M4 9.2V4h5.2M14.8 4H20v5.2M20 14.8V20h-5.2M9.2 20H4v-5.2"/>',
-      f: '<path d="M3 3h7v2.4H5.4V10H3z"/><path d="M14 3h7v7h-2.4V5.4H14z"/><path d="M18.6 14H21v7h-7v-2.4h4.6z"/><path d="M3 14h2.4v4.6H10V21H3z"/>'
-    },
-    fsOn: {
-      m: 'pinch',
-      o: '<path d="M9.2 4v5.2H4M20 9.2h-5.2V4M14.8 20v-5.2H20M4 14.8h5.2V20"/>',
-      f: '<path d="M8 3h2.4v7.4H3V8h5z"/><path d="M13.6 3H16v5h5v2.4h-7.4z"/><path d="M13.6 13.6H21V16h-5v5h-2.4z"/><path d="M3 13.6h7.4V21H8v-5H3z"/>'
-    }
-  };
-  const sIcon = (n, state) => {
-    const d = SICON[n];
-    return `<svg class="gsi" data-s="${state}" data-m="${d.m}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">`
-      + `<g class="gsi-o" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g class="gsi-m">${d.o}</g></g>`
-      + `<g class="gsi-f" fill="currentColor" stroke="none"><g class="gsi-m">${d.f}</g></g></svg>`;
-  };
+  /* ---------- системные кнопки: морфинг крестик ⇄ стрелка ---------- */
+  const GM_CHEV = [14.6, 5.4, 8.2, 12, 8.2, 12, 14.6, 18.6];
+  const GM_X = [17.4, 6.6, 6.6, 17.4, 6.6, 6.6, 17.4, 17.4];
+  const gmPath = a => `M${(+a[0]).toFixed(2)} ${(+a[1]).toFixed(2)}L${(+a[2]).toFixed(2)} ${(+a[3]).toFixed(2)}M${(+a[4]).toFixed(2)} ${(+a[5]).toFixed(2)}L${(+a[6]).toFixed(2)} ${(+a[7]).toFixed(2)}`;
+  const calmSys = () => { const os = $('os'); return (os && os.dataset.motion === 'off') || matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  function gmSet(btn, arr) {
+    const p = btn && btn.querySelector('.gm-p');
+    if (!p) return;
+    btn.__gm = arr.slice();
+    p.setAttribute('d', gmPath(arr));
+  }
+  function gmMorph(btn, toX) {
+    const p = btn && btn.querySelector('.gm-p');
+    if (!p) return;
+    const target = toX ? GM_X : GM_CHEV;
+    cancelAnimationFrame(btn.__gmr); btn.__gmr = 0;
+    if (calmSys()) { gmSet(btn, target); return; }
+    const from = (btn.__gm || GM_CHEV).slice();
+    const D = 340, t0 = performance.now();
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / D), e = ease(k);
+      p.setAttribute('d', gmPath(from.map((v, i) => v + (target[i] - v) * e)));
+      if (k < 1) btn.__gmr = requestAnimationFrame(step);
+      else { btn.__gm = target.slice(); btn.__gmr = 0; }
+    };
+    btn.__gmr = requestAnimationFrame(step);
+  }
   function mountSysIcons() {
     const f = $('fsBtn'), b = $('backBtn');
-    if (f && !f.querySelector('.gsi')) f.innerHTML = sIcon('fsOff', 'off') + sIcon('fsOn', 'on');
-    if (b && !b.querySelector('.gsi')) b.innerHTML = sIcon('back', 'back') + sIcon('close', 'close');
+    if (f && !f.querySelector('[data-s]')) f.innerHTML =
+      `<svg class="ic" data-s="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="miter" aria-hidden="true"><path d="M4 9.2V4h5.2M14.8 4H20v5.2M20 14.8V20h-5.2M9.2 20H4v-5.2"/></svg>` +
+      `<svg class="ic" data-s="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="miter" aria-hidden="true"><path d="M9.2 4v5.2H4M20 9.2h-5.2V4M14.8 20v-5.2H20M4 14.8h5.2V20"/></svg>`;
+    if (b && !b.querySelector('.gm')) b.innerHTML = `<svg class="gm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="gm-p" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d=""/></svg>`;
+    if (b && !b.__gm) gmSet(b, GM_CHEV);
   }
-  function sysPlay(btn) {
-    if (!btn || btn.hidden) return;
-    const g = [...btn.querySelectorAll('.gsi')].find(x => x.getBoundingClientRect().width > 0);
-    if (!g) return;
-    g.classList.remove('play');
-    void g.getBoundingClientRect().width;
-    g.classList.add('play', 'lit');
-    clearTimeout(g.__t);
-    g.__t = setTimeout(() => { g.classList.remove('play', 'lit'); }, 700);
-  }
-  document.addEventListener('pointerdown', e => {
-    const b = e.target && e.target.closest && e.target.closest('.sys-btn');
-    if (b) sysPlay(b);
-  }, true);
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const b = e.target && e.target.closest && e.target.closest('.sys-btn');
-    if (b) sysPlay(b);
-  }, true);
 
   let backHideT = 0;
   function showBack(on) {
     const b = $('backBtn');
     clearTimeout(backHideT);
     if (on) {
+      const wasHidden = b.hidden;
       b.hidden = false;
+      if (wasHidden) b.__noanim = true;
       void b.offsetWidth;
-      requestAnimationFrame(() => { b.classList.remove('away'); sysPlay(b); });
+      requestAnimationFrame(() => b.classList.remove('away'));
     } else {
       b.classList.add('away');
       backHideT = setTimeout(() => { if (b.classList.contains('away')) b.hidden = true; }, 430);
     }
+  }
+  function setBack(mode) {
+    const b = $('backBtn');
+    const m = mode === 'back' ? 'back' : 'close';
+    const changed = b.dataset.mode !== m;
+    b.dataset.mode = m;
+    b.setAttribute('aria-label', m === 'back' ? 'назад' : 'закрыть программу');
+    if (changed) {
+      if (b.__noanim) gmSet(b, m === 'close' ? GM_X : GM_CHEV);
+      else gmMorph(b, m === 'close');
+    }
+    b.__noanim = false;
   }
 
   /* ---------- db ---------- */
@@ -216,7 +213,7 @@ window.Shnuk = window.Shnuk || {};
   const sound = { play() {}, preload() {}, ensure() { return true; } };
   const haptic = (p = 8) => { try { if (sys.cfg.haptics) navigator.vibrate?.(p); } catch (e) {} };
 
-  /* ---------- time ---------- */
+  /* ---------- время ---------- */
   const fmtTime = (d, sec) => ({ t: `${pad(d.getHours())}:${pad(d.getMinutes())}`, s: sec ? pad(d.getSeconds()) : '', suf: '' });
   const NUMW = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
   const TENW = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
@@ -246,6 +243,8 @@ window.Shnuk = window.Shnuk || {};
     const bodyEl = wrap.querySelector('.sh-body');
     if (typeof body === 'string') bodyEl.innerHTML = body; else if (body) bodyEl.appendChild(body);
     let closed = false;
+    const born = performance.now();
+    const GRACE = 460;
     const close = fast => {
       if (closed) return; closed = true; topSheet = null;
       if (fast) wrap.remove(); else { wrap.classList.add('out'); setTimeout(() => wrap.remove(), 340); }
@@ -259,10 +258,14 @@ window.Shnuk = window.Shnuk || {};
       wrap.querySelector('.sh-foot').appendChild(b);
     });
     wrap.querySelector('[data-x]').addEventListener('click', () => close());
-    wrap.querySelector('.sh-scrim').addEventListener('click', () => close());
+    wrap.querySelector('.sh-scrim').addEventListener('click', () => { if (performance.now() - born < GRACE) return; close(); });
     const panel = wrap.querySelector('.sh');
     let sy = null, drag = false;
-    panel.addEventListener('pointerdown', e => { if (e.target.closest('button,input,textarea,select,.sld,.ck-row,.egg,.rp-wave,.vp')) return; sy = e.clientY; drag = false; });
+    panel.addEventListener('pointerdown', e => {
+      if (performance.now() - born < GRACE) return;
+      if (e.target.closest('button,input,textarea,select,.sld,.ck-row,.egg,.rp-wave,.vp,.wd-pick,.wd-text')) return;
+      sy = e.clientY; drag = false;
+    });
     panel.addEventListener('pointermove', e => {
       if (sy === null) return;
       const dy = e.clientY - sy;
@@ -367,7 +370,7 @@ window.Shnuk = window.Shnuk || {};
     return out;
   }
 
-  /* ---------- cards ---------- */
+  /* ---------- карточки ---------- */
   const CARDS = {
     files:    { id: 'files',    app: 'files',    title: 'Файловый менеджер', sub: 'Управляйте хранилищем ShnukOS', img: 'files.png',    accent: '#e10600', icon: 'files' },
     gallery:  { id: 'gallery',  app: 'gallery',  title: 'Галерея',            sub: 'Снимки и видео системы',        img: 'photos.png',   accent: '#e10600', icon: 'gallery' },
@@ -389,7 +392,7 @@ window.Shnuk = window.Shnuk || {};
 
   const sys = Shnuk.sys = {
     cfg: {}, active: null, inst: null, win: null, userApps: [],
-    card: 'home', cards: [], booted: false, fs: false, pseudoFs: false
+    card: 'home', cards: [], booted: false, revealed: false, fs: false, pseudoFs: false
   };
   Shnuk.register = register;
   Shnuk.ui = { icon, appIcon, esc, uid, pad, clamp, bytes, ago, dateShort, dateLong, plural, dur, sheet, confirm, slider, bindSlider, download, pickFiles, b64, unb64, zipStore, zipRead, sound, haptic, isDark, wordClock };
@@ -430,7 +433,35 @@ window.Shnuk = window.Shnuk || {};
     m.setAttribute('content', sys.active ? (isDark() ? '#0a0c11' : '#ffffff') : sys.card === 'order' ? '#ffffff' : stat ? '#f2f3f6' : '#000000');
   }
 
-  /* ---------- wallpaper ---------- */
+  /* ---------- клавиатура ---------- */
+  const vv = window.visualViewport;
+  let kbH = 0;
+  function kbCalc() {
+    if (!vv) return 0;
+    const h = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+    return h > 60 ? h : 0;
+  }
+  function kbApply() {
+    const h = kbCalc();
+    if (h === kbH) return;
+    kbH = h;
+    document.documentElement.style.setProperty('--kb', h + 'px');
+    bus.emit('keyboard', h);
+  }
+  if (vv) { vv.addEventListener('resize', kbApply); vv.addEventListener('scroll', kbApply); }
+  window.addEventListener('resize', kbApply);
+  document.addEventListener('focusin', e => {
+    const t = e.target;
+    if (!t || !/^(input|textarea|select)$/i.test(t.tagName || '') || t.readOnly) return;
+    setTimeout(() => {
+      kbApply();
+      try { t.scrollIntoView({ block: 'center', behavior: sys.cfg.motion === false ? 'auto' : 'smooth' }); } catch (err) {}
+    }, 320);
+  });
+  document.addEventListener('focusout', () => setTimeout(kbApply, 80));
+  sys.kbHeight = () => kbH;
+
+  /* ---------- обои ---------- */
   const Wall = (() => {
     let a = null, b = null, timer = 0, fading = false, rolling = false, want = false;
     let lastT = -1, lastAt = 0, fails = 0, rebuildAt = 0;
@@ -757,7 +788,7 @@ window.Shnuk = window.Shnuk || {};
     scrollIdle = setTimeout(settleScroll, 110);
   }
 
-  /* ---------- order list ---------- */
+  /* ---------- порядок карточек ---------- */
   function buildOrderList(box, opts) {
     if (!box) return;
     const animate = opts && opts.animate !== undefined ? !!opts.animate : performance.now() > orderQuietUntil;
@@ -890,7 +921,7 @@ window.Shnuk = window.Shnuk || {};
     if (dt) dt.textContent = dateLong(d);
   }
 
-  /* ---------- clock card settings ---------- */
+  /* ---------- лист часов ---------- */
   function openClockSheet() {
     const el = document.createElement('div');
     el.innerHTML = `<div class="sec">Обои карточки часов</div>
@@ -970,7 +1001,7 @@ window.Shnuk = window.Shnuk || {};
   }
   sys.openClockSheet = openClockSheet;
 
-  /* ---------- apps ---------- */
+  /* ---------- программы ---------- */
   function ctxFor(el, id) {
     const disp = [];
     return {
@@ -986,21 +1017,12 @@ window.Shnuk = window.Shnuk || {};
       dispose: () => disp.forEach(f => { try { f(); } catch (e) {} })
     };
   }
-  function setBack(mode) {
-    const b = $('backBtn');
-    const m = mode === 'back' ? 'back' : 'close';
-    const changed = b.dataset.mode !== m;
-    b.dataset.mode = m;
-    b.setAttribute('aria-label', m === 'back' ? 'назад' : 'закрыть программу');
-    if (changed && !b.hidden) requestAnimationFrame(() => sysPlay(b));
-  }
   sys.hideSysBtns = on => {
     ['backBtn', 'fsBtn'].forEach(id => {
       const b = $(id);
       b.classList.toggle('tucked', !!on);
       b.setAttribute('aria-hidden', on ? 'true' : 'false');
     });
-    if (!on) requestAnimationFrame(() => sysPlay($('fsBtn')));
   };
   sys.open = (id, params) => {
     const def = REG[id];
@@ -1044,7 +1066,7 @@ window.Shnuk = window.Shnuk || {};
     if (sys.card === 'home') Wall.resume();
     paintMini();
     metaColor();
-    requestAnimationFrame(() => { settleScroll(); paintFaces(); sysPlay($('fsBtn')); });
+    requestAnimationFrame(() => { settleScroll(); paintFaces(); });
   };
   sys.back = () => {
     if (topSheet) { topSheet.close(); return; }
@@ -1054,7 +1076,7 @@ window.Shnuk = window.Shnuk || {};
     if (!handled) sys.close();
   };
 
-  /* ---------- user apps ---------- */
+  /* ---------- пользовательские программы ---------- */
   const slug = s => String(s || 'app').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-').replace(/^-|-$/g, '').slice(0, 28) || 'app';
   sys.slug = slug;
   async function codeHash(code) {
@@ -1156,7 +1178,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     return d.app;
   };
 
-  /* ---------- notifications ---------- */
+  /* ---------- уведомления ---------- */
   async function notify({ app = 'system', title, body = '', silent = false }) {
     const rec = { id: uid(), app, title, body, createdAt: Date.now(), read: false };
     await DB.put('notifications', rec);
@@ -1171,16 +1193,19 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
   }
   sys.notify = notify;
 
-  /* ---------- fullscreen ---------- */
+  /* ---------- полный экран ---------- */
+  function fsLock() {
+    const os = $('os');
+    os.dataset.fslock = '1';
+    setTimeout(() => { delete os.dataset.fslock; os.classList.remove('syshide'); }, 460);
+  }
   function paintFs() {
     const on = sys.fs || sys.pseudoFs;
     const b = $('fsBtn');
-    const changed = b.dataset.on !== String(on);
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', on ? 'выйти из полного экрана' : 'полный экран');
     b.dataset.on = String(on);
     $('os').dataset.fs = on ? 'on' : 'off';
-    if (changed) requestAnimationFrame(() => sysPlay(b));
   }
   async function toggleFs() {
     haptic(8);
@@ -1200,10 +1225,10 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     }
     paintFs();
   }
-  document.addEventListener('fullscreenchange', () => { sys.fs = !!document.fullscreenElement; if (!sys.fs) sys.pseudoFs = false; paintFs(); setTimeout(resize, 140); });
-  document.addEventListener('webkitfullscreenchange', () => { sys.fs = !!document.webkitFullscreenElement; paintFs(); setTimeout(resize, 140); });
+  document.addEventListener('fullscreenchange', () => { sys.fs = !!document.fullscreenElement; if (!sys.fs) sys.pseudoFs = false; fsLock(); paintFs(); setTimeout(resize, 140); });
+  document.addEventListener('webkitfullscreenchange', () => { sys.fs = !!document.webkitFullscreenElement; fsLock(); paintFs(); setTimeout(resize, 140); });
 
-  /* ---------- welcome + intro ---------- */
+  /* ---------- приветствие ---------- */
   function introSheet() {
     const el = document.createElement('div');
     el.innerHTML = `<img class="intro-img" src="os-system.png" alt="" data-fb="logo.png">
@@ -1271,7 +1296,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     bus.emit('resize');
   }
 
-  /* ---------- boot ---------- */
+  /* ---------- старт: инициализация сразу, показ интерфейса — по ShnukReveal ---------- */
   async function boot() {
     if (sys.booted) return; sys.booted = true;
     mountSysIcons();
@@ -1299,6 +1324,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     Wall.apply();
     Wall.pause();
     paintFs();
+    kbApply();
 
     const sc = $('deckScroll');
     sc.addEventListener('scroll', onScroll, { passive: true });
@@ -1338,27 +1364,25 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     bus.on('files', paintMini);
     setInterval(tick, 1000);
 
-    const b = $('boot');
+    /* интерфейс показывает загрузчик: полоска → возврат логотипа → 1с → reveal */
     const first = sys.cfg.welcomeDone !== true;
-    await new Promise(r => setTimeout(r, 900));
-    b.classList.add('out');
-    setTimeout(() => b.remove(), 800);
-    setTimeout(() => {
-      const f = $('fsBtn');
-      f.classList.remove('away');
-      sysPlay(f);
-    }, first ? 980 : 520);
-    if (first) {
-      const w = $('welcome');
-      w.hidden = false; w.classList.add('pre');
-      void w.offsetWidth;
-      requestAnimationFrame(() => w.classList.remove('pre'));
-      Welcome.start();
-    } else {
-      revealDeck();
-    }
-    setTimeout(() => { resize(); offerUpdate(); }, 1200);
-    if (DB.soft) setTimeout(() => sheet({ title: 'Память недоступна', accent: '#ffab00', body: '<p class="sh-text">Браузер не отдал IndexedDB, поэтому файлы и настройки проживут только до перезагрузки.</p>', actions: [{ label: 'понятно' }] }), 1900);
+    window.ShnukReveal = () => {
+      if (sys.revealed) return; sys.revealed = true;
+      const b = $('boot');
+      if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 820); }
+      setTimeout(() => { const f = $('fsBtn'); f.classList.remove('away'); }, first ? 460 : 300);
+      if (first) {
+        const w = $('welcome');
+        w.hidden = false; w.classList.add('pre');
+        void w.offsetWidth;
+        requestAnimationFrame(() => w.classList.remove('pre'));
+        Welcome.start();
+      } else {
+        revealDeck();
+      }
+      setTimeout(() => { resize(); offerUpdate(); }, 1200);
+      if (DB.soft) setTimeout(() => sheet({ title: 'Память недоступна', accent: '#ffab00', body: '<p class="sh-text">Браузер не отдал IndexedDB, поэтому файлы и настройки проживут только до перезагрузки.</p>', actions: [{ label: 'понятно' }] }), 1900);
+    };
   }
 
   async function offerUpdate() {

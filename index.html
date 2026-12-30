@@ -28,15 +28,20 @@
   html,body{height:100%;width:100%;position:fixed;overflow:hidden;background:#000;overscroll-behavior:none}
   body{font-family:"Tektur","Segoe UI",system-ui,sans-serif;font-weight:500;color:#000;-webkit-font-smoothing:antialiased}
   #os{position:fixed;inset:0;overflow:hidden;background:#000}
-  #boot{position:absolute;inset:0;z-index:200;background:#000;display:grid;place-items:center;padding:24px;transition:opacity .62s cubic-bezier(.16,1,.3,1),filter .62s cubic-bezier(.16,1,.3,1)}
-  #boot img{width:min(190px,44vw);max-height:44vh;height:auto;object-fit:contain;display:block;animation:bl .85s cubic-bezier(.16,1,.3,1) backwards}
+  #boot{position:absolute;inset:0;z-index:200;background:#000;display:flex;align-items:center;justify-content:center;padding:24px;transition:opacity .62s cubic-bezier(.16,1,.3,1),filter .62s cubic-bezier(.16,1,.3,1)}
+  #bootInner{display:flex;flex-direction:column;align-items:center;gap:26px;transition:transform 1.1s cubic-bezier(.22,1,.36,1)}
+  #boot.lift #bootInner{transform:translateY(calc(clamp(48px,11vh,92px) * -1))}
+  #boot img{width:min(190px,44vw);max-height:40vh;height:auto;object-fit:contain;display:block;animation:bl .85s cubic-bezier(.16,1,.3,1) backwards}
+  #bootBar{width:min(180px,42vw);height:3px;background:rgba(255,255,255,.16);overflow:hidden;opacity:0;transition:opacity .5s ease .25s}
+  #boot.lift #bootBar{opacity:1}
+  #boot.done #bootBar{opacity:0;transition:opacity .3s ease}
+  #bootBar i{display:block;height:100%;width:0;background:#fff;transition:width .25s linear}
   #boot.out{opacity:0;filter:blur(30px);pointer-events:none}
   @keyframes bl{from{opacity:0;filter:blur(20px);transform:scale(.93)}to{opacity:1;filter:blur(0);transform:none}}
-  .boot-fail{width:min(430px,92vw);display:flex;flex-direction:column;align-items:center;gap:13px;text-align:center;color:#fff;animation:bl .6s cubic-bezier(.16,1,.3,1) backwards}
-  .boot-fail img{width:64px;height:64px;object-fit:contain;animation:none}
-  .boot-fail b{font-size:19px;font-weight:700;line-height:1.2}
-  .boot-fail p{font-family:"Tektur SemiCondensed",system-ui,sans-serif;font-size:12.5px;color:rgba(255,255,255,.66);line-height:1.6}
-  .boot-fail code{display:block;width:100%;background:linear-gradient(90deg,rgba(255,255,255,.3) 0 3px,#12161d 3px);padding:10px 12px;font-family:"Consolas",monospace;font-size:11px;line-height:1.6;color:#e8e8e8;text-align:left;word-break:break-all}
+  .boot-fail{width:min(400px,90vw);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;color:#fff;animation:bl .6s cubic-bezier(.16,1,.3,1) backwards}
+  .boot-fail img{width:56px;height:56px;object-fit:contain;animation:none;opacity:.9}
+  .boot-fail b{font-size:18px;font-weight:700;line-height:1.25}
+  .boot-fail p{font-family:"Tektur SemiCondensed",system-ui,sans-serif;font-size:12.5px;color:rgba(255,255,255,.62);line-height:1.6;max-width:320px}
   .boot-fail .bf-btn{display:inline-flex;align-items:center;justify-content:center;width:100%;height:46px;background:#e10600;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:border-radius .3s cubic-bezier(.16,1,.3,1),transform .3s cubic-bezier(.16,1,.3,1),filter .3s,background .3s}
   .boot-fail .bf-btn:hover{filter:brightness(1.1)}
   .boot-fail .bf-btn:active{border-radius:999px;transform:scale(.96)}
@@ -48,7 +53,7 @@
 <body>
 <div id="os">
 
-  <div id="boot"><img src="logo.png" alt="ShnukOS"></div>
+  <div id="boot"><div id="bootInner"><img src="logo.png" alt="ShnukOS"><div id="bootBar" aria-hidden="true"><i></i></div></div></div>
 
   <section id="welcome" hidden aria-label="приветствие">
     <div class="wc-body">
@@ -130,9 +135,11 @@
   var pos = new WeakMap();
   function set(hidden){ os.classList.toggle('syshide', !!hidden); }
   document.addEventListener('scroll', function(e){
+    if (os.dataset.fslock) return;
     var el = e.target;
     if (el === document) el = document.scrollingElement;
     if (!el || typeof el.scrollTop !== 'number') return;
+    if (el.id === 'deckScroll' && os.dataset.app) return;
     var y = el.scrollTop;
     var p = pos.get(el);
     pos.set(el, y);
@@ -150,16 +157,38 @@
 
 <script>
 (function(){
+  window.ShnukBootUI = (function(){
+    var b = document.getElementById('boot');
+    var bar = document.getElementById('bootBar');
+    var fill = bar ? bar.firstElementChild : null;
+    var p = 0, lifted = false, finishing = false;
+    var RETURN_MS = 1100, HOLD_MS = 1000;
+    function lift(){ if (b && !lifted) { lifted = true; b.classList.add('lift'); } }
+    function set(v){ if (finishing) return; p = Math.max(p, Math.min(v, .92)); if (fill) fill.style.width = (p * 100).toFixed(1) + '%'; }
+    function done(cb){
+      lift();
+      finishing = true;
+      if (fill) fill.style.width = '100%';
+      setTimeout(function(){
+        if (!b) { if (cb) cb(); return; }
+        b.classList.add('done');
+        b.classList.remove('lift');
+        setTimeout(function(){ if (cb) cb(); }, RETURN_MS + HOLD_MS);
+      }, 340);
+    }
+    return { lift: lift, set: set, done: done };
+  })();
+
   if (window.__BOT) return;
-  window.ShnukFail = function (title, text, list) {
+  /* окно аварии: только суть по-русски, без технического текста */
+  window.ShnukFail = function (title, text) {
     var b = document.getElementById('boot');
     if (!b) return;
-    b.classList.remove('out');
+    b.classList.remove('out', 'lift', 'done');
     b.innerHTML = '<div class="boot-fail">' +
       '<img src="logo.png" alt="">' +
       '<b>' + String(title) + '</b>' +
       '<p>' + String(text) + '</p>' +
-      (list && list.length ? '<code>' + list.join('\n') + '</code>' : '') +
       '<div class="bf-row"><button class="bf-btn" id="bfRetry">перезагрузить</button>' +
       '<button class="bf-btn ghost" id="bfReset">сбросить сборку</button></div></div>';
     document.getElementById('bfRetry').onclick = function () { location.reload(); };
@@ -176,7 +205,7 @@
   var s = document.createElement('script');
   s.src = 'loader.js?v=' + Date.now();
   s.onerror = function () {
-    window.ShnukFail('Нет загрузчика', 'Рядом с index.html не найден loader.js. Положите все файлы системы в одну папку.', ['loader.js']);
+    window.ShnukFail('Система не найдена', 'Рядом с этой страницей нет файлов ShnukOS. Положите всю сборку в одну папку и откройте index.html снова.');
   };
   document.body.appendChild(s);
 })();
