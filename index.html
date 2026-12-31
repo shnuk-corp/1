@@ -18,9 +18,9 @@
   var ua=String(navigator.userAgent||'');
   window.__BOT = !ua.trim() || /bot|crawl|spider|slurp|archiver|indexer|fetcher|curl|wget|python-requests|scrapy|headless|phantom|puppeteer|playwright|lighthouse|gptbot|ccbot|claudebot|perplexity|bytespider|petalbot|ahrefs|semrush|mj12|dotbot|facebookexternalhit|twitterbot|telegrambot|whatsapp|discordbot|linkedinbot|embedly|outbrain|vkshare/i.test(ua) || navigator.webdriver===true;
 
-  /* Яндекс.Браузер в полном экране оставляет собственную полосу сверху,
-     и наш индикатор заряда там показывается обрезанным — в этом браузере
-     он не выводится вовсе. Определяем и по UA, и по client hints. */
+  /* Яндекс.Браузер держит в полном экране свою полосу сверху — индикатор
+     заряда там прячется стилями. Узел остаётся в DOM, чтобы калибровка
+     могла показать его принудительно и найти точные отступы. */
   var ya = /YaBrowser|YaApp|YaSearchBrowser|YaWebView|Yowser|Yandex/i.test(ua);
   if (!ya) {
     try {
@@ -212,15 +212,6 @@
   })();
 
   if (window.__BOT) return;
-
-  /* Яндекс.Браузер: узел индикатора заряда убираем целиком — ядро тогда
-     не запускает ни Battery API, ни прогрев картинок батареи, а часы
-     остаются на своей строке без поправки на корпус батарейки. */
-  if (window.__YANDEX) {
-    var sb = document.getElementById('statBatt');
-    if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
-  }
-
   window.ShnukFail = function (title, text) {
     var b = document.getElementById('boot');
     if (!b) return;

@@ -51,6 +51,7 @@ window.Shnuk = window.Shnuk || {};
     save:'<path d="M4.4 4.4H16L19.6 8V19.6H4.4Z"/><rect x="8" y="4.4" width="8" height="5"/><rect x="8" y="13" width="8" height="6.6"/>',
     edit:'<path d="M5 19L5.7 15.9L15.9 5.7L18.3 8.1L8.1 18.3Z"/><path d="M14.3 7.3L16.7 9.7"/>',
     clock:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.2V12L15.4 14"/>',
+    tune:'<path d="M4 8H14M18 8H20M4 16H8M12 16H20"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/>',
     grip:'<circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/>'
   };
   const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${P[n] || P.info}</svg>`;
@@ -74,7 +75,6 @@ window.Shnuk = window.Shnuk || {};
     } else if (t.dataset.wc !== undefined) t.classList.add('miss');
   }, true);
 
-  /* ---------- тёмные варианты фонов ---------- */
   const imgCache = new Map();
   function pickImg(base) {
     if (!isDark()) return Promise.resolve(base);
@@ -88,7 +88,6 @@ window.Shnuk = window.Shnuk || {};
     });
   }
 
-  /* ---------- системные кнопки: морфинг крестик ⇄ стрелка ---------- */
   const GM_CHEV = [14.6, 5.4, 8.2, 12, 8.2, 12, 14.6, 18.6];
   const GM_X = [17.4, 6.6, 6.6, 17.4, 6.6, 6.6, 17.4, 17.4];
   const gmPath = a => `M${(+a[0]).toFixed(2)} ${(+a[1]).toFixed(2)}L${(+a[2]).toFixed(2)} ${(+a[3]).toFixed(2)}M${(+a[4]).toFixed(2)} ${(+a[5]).toFixed(2)}L${(+a[6]).toFixed(2)} ${(+a[7]).toFixed(2)}`;
@@ -153,7 +152,26 @@ window.Shnuk = window.Shnuk || {};
     b.__noanim = false;
   }
 
-  /* ---------- db ---------- */
+  /* ---------- калибровка статус-бара: единый источник геометрии ---------- */
+  const CALIB_DEF = {
+    dy: 0.5, dx: 0, fs: 10, track: 0.02, nub: 12, w: 36, h: 16,
+    clockDy: 0.7, top: 0,
+    zoom: 10, level: 100, guides: true, bg: 'dark'
+  };
+  function applyCalib() {
+    const os = $('os'); if (!os) return;
+    const v = { ...CALIB_DEF, ...(sys.cfg.calib || {}) };
+    os.style.setProperty('--batt-dy', v.dy + 'px');
+    os.style.setProperty('--batt-dx', v.dx + 'px');
+    os.style.setProperty('--batt-fs', v.fs + 'px');
+    os.style.setProperty('--batt-track', v.track + 'em');
+    os.style.setProperty('--batt-nub', v.nub + '%');
+    os.style.setProperty('--batt-w', v.w + 'px');
+    os.style.setProperty('--batt-h', v.h + 'px');
+    os.style.setProperty('--clock-dy', v.clockDy + 'px');
+    os.style.setProperty('--stat-top', v.top + 'px');
+  }
+
   const DB = (() => {
     const NAME = 'shnuk2', VER = 1;
     const KEY = { settings: 'key', files: 'id', apps: 'id', notifications: 'id', system: 'key' };
@@ -163,7 +181,7 @@ window.Shnuk = window.Shnuk || {};
       words: true, seconds: true, volume: .7, appVol: {},
       welcomeDone: false, realNotify: true,
       cardOrder: ['files', 'gallery', 'settings', 'rec', 'world', 'apps'],
-      wall: 'video', keep: true
+      wall: 'video', keep: true, calib: { ...CALIB_DEF }
     };
     function fallback() { soft = true; mem = {}; Object.keys(KEY).forEach(k => mem[k] = new Map()); }
     function up(d) { Object.keys(KEY).forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: KEY[n] }); }); }
@@ -227,7 +245,6 @@ window.Shnuk = window.Shnuk || {};
   const sound = { play() {}, preload() {}, ensure() { return true; } };
   const haptic = (p = 8) => { try { if (sys.cfg.haptics) navigator.vibrate?.(p); } catch (e) {} };
 
-  /* ---------- время ---------- */
   const fmtTime = (d, sec) => ({ t: `${pad(d.getHours())}:${pad(d.getMinutes())}`, s: sec ? pad(d.getSeconds()) : '', suf: '' });
   const NUMW = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
   const TENW = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
@@ -244,7 +261,6 @@ window.Shnuk = window.Shnuk || {};
   const bytes = n => { if (!n && n !== 0) return '—'; const u = ['Б', 'КБ', 'МБ', 'ГБ']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return `${n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}`; };
   const dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
 
-  /* ---------- sheets ---------- */
   let topSheet = null;
   function sheet({ title, body, actions = [], accent, onClose }) {
     topSheet?.close(true);
@@ -384,7 +400,6 @@ window.Shnuk = window.Shnuk || {};
     return out;
   }
 
-  /* ---------- карточки ---------- */
   const CARDS = {
     files:    { id: 'files',    app: 'files',    title: 'Файловый менеджер', sub: 'Управляйте хранилищем ShnukOS', img: 'files.png',    accent: '#e10600', icon: 'files' },
     gallery:  { id: 'gallery',  app: 'gallery',  title: 'Галерея',            sub: 'Снимки и видео системы',        img: 'photos.png',   accent: '#e10600', icon: 'gallery' },
@@ -411,6 +426,22 @@ window.Shnuk = window.Shnuk || {};
   Shnuk.register = register;
   Shnuk.ui = { icon, appIcon, esc, uid, pad, clamp, bytes, ago, dateShort, dateLong, plural, dur, sheet, confirm, slider, bindSlider, download, pickFiles, b64, unb64, zipStore, zipRead, sound, haptic, isDark, wordClock };
   Shnuk.db = DB; Shnuk.bus = bus;
+
+  let calibT = 0;
+  sys.calib = {
+    def: { ...CALIB_DEF },
+    get() { return { ...CALIB_DEF, ...(sys.cfg.calib || {}) }; },
+    set(patch, quiet) {
+      sys.cfg.calib = { ...CALIB_DEF, ...(sys.cfg.calib || {}), ...patch };
+      applyCalib();
+      bus.emit('calib', sys.cfg.calib);
+      if (!quiet) {
+        clearTimeout(calibT);
+        calibT = setTimeout(() => { DB.put('settings', { key: 'calib', value: sys.cfg.calib }).catch(() => {}); }, 320);
+      }
+    },
+    reset() { sys.calib.set({ ...CALIB_DEF }); }
+  };
 
   sys.set = async (k, v, live) => {
     sys.cfg[k] = v;
@@ -445,6 +476,7 @@ window.Shnuk = window.Shnuk || {};
       case 'words': case 'seconds': tick(); break;
       case 'wall': Wall.apply(); break;
       case 'cardOrder': buildDeck(); break;
+      case 'calib': applyCalib(); break;
     }
   }
   function metaColor() {
@@ -455,7 +487,6 @@ window.Shnuk = window.Shnuk || {};
     m.setAttribute('content', sys.active ? (dark ? '#0b0b0c' : '#ffffff') : sys.card === 'order' ? (dark ? '#0f0f10' : '#ffffff') : stat ? (dark ? '#0b0b0c' : '#f2f3f6') : '#070708');
   }
 
-  /* ---------- клавиатура ---------- */
   const vv = window.visualViewport;
   let kbH = 0;
   function kbCalc() {
@@ -483,7 +514,7 @@ window.Shnuk = window.Shnuk || {};
   document.addEventListener('focusout', () => setTimeout(kbApply, 80));
   sys.kbHeight = () => kbH;
 
-  /* ---------- статус-индикаторы: часы слева, батарея справа, только в полном экране ---------- */
+  /* ---------- статус-индикаторы ---------- */
   const toneCache = new Map();
   let statSeq = 0;
   function imgTone(url, fallback) {
@@ -508,8 +539,9 @@ window.Shnuk = window.Shnuk || {};
     });
   }
   function updateStatus() {
-    const seq = ++statSeq;
     const os = $('os');
+    if (os.dataset.calib === 'on') return;
+    const seq = ++statSeq;
     const applyTone = t => { if (seq === statSeq) os.dataset.statTone = t; };
     const dark = isDark();
     if (!$('welcome').hidden) return applyTone(dark ? 'light' : 'dark');
@@ -531,112 +563,41 @@ window.Shnuk = window.Shnuk || {};
     }
     pickImg(c.img).then(url => imgTone(url, 'light')).then(applyTone);
   }
+  sys.updateStatus = updateStatus;
 
-  /* Батарея — картинка своей ступени заряда (80…51 → battery-80 и т.д.).
-     Число стоит по центру корпуса: если альфа-канал картинки читается,
-     центр вычисляется точно; если canvas недоступен (file://, приватный
-     режим), работает надёжный CSS-фолбэк — число центрируется по области
-     корпуса без контактного пятачка (right:12%). Вертикаль — обычный
-     flex-центр, без хрупких шрифтовых метрик, одинаково на всех телефонах. */
+  /* Батарея: картинка своей ступени заряда. Никаких вычислений по
+     альфа-каналу — вся геометрия берётся из калибровки, поэтому центр
+     числа одинаков на любом устройстве и любом шрифтовом рендере. */
   const BATT_STEPS = [5, 10, 20, 30, 50, 80, 90, 100];
   const battStep = lvl => BATT_STEPS.find(s => s >= lvl) || 100;
-  function battBody(img) {
-    try {
-      const w = img.naturalWidth, h = img.naturalHeight;
-      if (!w || !h) return null;
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d', { willReadFrequently: true });
-      g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, w, h).data;
-      const top = new Int32Array(w).fill(h), bot = new Int32Array(w).fill(-1);
-      let minX = w, maxX = -1;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          if (d[(y * w + x) * 4 + 3] > 20) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < top[x]) top[x] = y;
-            if (y > bot[x]) bot[x] = y;
-          }
-        }
-      }
-      if (maxX < minX) return null;
-      let mh = 0;
-      for (let x = minX; x <= maxX; x++) mh = Math.max(mh, bot[x] - top[x] + 1);
-      let a = maxX, b = minX, t = h, u = -1;
-      for (let x = minX; x <= maxX; x++) {
-        if (bot[x] - top[x] + 1 >= mh * .7) {
-          if (x < a) a = x;
-          if (x > b) b = x;
-          if (top[x] < t) t = top[x];
-          if (bot[x] > u) u = bot[x];
-        }
-      }
-      if (b < a || u < t) return null;
-      return { cx: (a + b + 1) / 2 / w, cy: (t + u + 1) / 2 / h };
-    } catch (e) { return null; }
-  }
+  sys.battStep = battStep;
   function mountBattery() {
     const el = $('statBatt');
-    const clock = $('statClock');
-    const body = el && el.querySelector('.sb-body');
-    const img = el && el.querySelector('[data-bimg]');
-    const lead = el && el.querySelector('[data-bp]');
-    let metrics = null, cur = '';
-    const place = () => {
-      let dy = 0;
-      if (el && body) {
-        const W = body.clientWidth, H = body.clientHeight;
-        if (W && H) {
-          if (metrics && img && img.naturalWidth && el.classList.contains('imgok')) {
-            const w = img.naturalWidth, h = img.naturalHeight;
-            const s = Math.min(W / w, H / h), dw = w * s, dh = h * s;
-            const ox = (W - dw) / 2, oy = (H - dh) / 2;
-            el.style.setProperty('--num-right', '0px');
-            el.style.setProperty('--num-dx', (ox + metrics.cx * dw - W / 2).toFixed(2) + 'px');
-            dy = oy + metrics.cy * dh - H / 2;
-          } else {
-            el.style.setProperty('--num-right', '12%');
-            el.style.setProperty('--num-dx', '0px');
-            dy = 0;
-          }
-          el.style.setProperty('--num-dy', dy.toFixed(2) + 'px');
-        }
-      }
-      /* часы встают на ту же линию, что и корпус индикатора заряда */
-      if (clock) clock.style.setProperty('--clock-dy', dy.toFixed(2) + 'px');
+    if (!el) return;
+    const img = el.querySelector('[data-bimg]'), num = el.querySelector('[data-bp]');
+    let cur = '';
+    const paint = lvl => {
+      lvl = clamp(Math.round(lvl), 0, 100);
+      el.style.setProperty('--lvl', lvl + '%');
+      if (num) num.textContent = String(lvl);
+      const src = `battery-${battStep(lvl)}.png`;
+      if (img && src !== cur) { cur = src; el.classList.remove('imgok'); img.src = src; }
+      el.dataset.ok = '1';
     };
-    if (el && img) {
-      BATT_STEPS.forEach(s => { const im = new Image(); im.decoding = 'async'; im.src = `battery-${s}.png`; });
-      img.addEventListener('load', () => { metrics = battBody(img); el.classList.add('imgok'); place(); });
-      img.addEventListener('error', () => { el.classList.remove('imgok'); metrics = null; place(); });
+    if (img) {
+      img.addEventListener('load', () => el.classList.add('imgok'));
+      img.addEventListener('error', () => el.classList.remove('imgok'));
     }
-    if (window.ResizeObserver) {
-      try {
-        const ro = new ResizeObserver(place);
-        if (body) ro.observe(body);
-        if (clock) ro.observe(clock);
-      } catch (e) {}
-    }
-    bus.on('resize', place);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place).catch(() => {});
-    if (el && navigator.getBattery) {
-      navigator.getBattery().then(b => {
-        const paint = () => {
-          const lvl = clamp(Math.round(b.level * 100), 0, 100);
-          el.style.setProperty('--lvl', lvl + '%');
-          if (lead) lead.textContent = String(lvl);
-          const src = `battery-${battStep(lvl)}.png`;
-          if (img && src !== cur) { cur = src; el.classList.remove('imgok'); img.src = src; }
-          el.dataset.ok = '1';
-          place();
-        };
-        b.addEventListener('levelchange', paint);
-        b.addEventListener('chargingchange', paint);
-        paint();
-      }).catch(() => {});
-    }
-    place();
+    sys.battPaint = paint;
+    sys.battHasApi = !!navigator.getBattery;
+    if (!navigator.getBattery) return;
+    if (!window.__YANDEX) BATT_STEPS.forEach(s => { const im = new Image(); im.decoding = 'async'; im.src = `battery-${s}.png`; });
+    navigator.getBattery().then(b => {
+      const run = () => paint(b.level * 100);
+      b.addEventListener('levelchange', run);
+      b.addEventListener('chargingchange', run);
+      run();
+    }).catch(() => {});
   }
   function mountStatus() {
     mountBattery();
@@ -646,7 +607,6 @@ window.Shnuk = window.Shnuk || {};
     updateStatus();
   }
 
-  /* ---------- обои ---------- */
   const Wall = (() => {
     let a = null, b = null, timer = 0, fading = false, rolling = false, want = false;
     let lastT = -1, lastAt = 0, fails = 0, rebuildAt = 0;
@@ -791,7 +751,6 @@ window.Shnuk = window.Shnuk || {};
     return { apply, pause, resume, turn, isStatic };
   })();
 
-  /* ---------- deck ---------- */
   let secH = 1, active = 1, ready = false, rafPaint = 0, imgCur = null, bgSeq = 0;
   let scrollIdle = 0, aligning = false, lastUserScroll = 0, anchorT = 0;
   let orderQuietUntil = 0;
@@ -1001,7 +960,6 @@ window.Shnuk = window.Shnuk || {};
     scrollIdle = setTimeout(settleScroll, 110);
   }
 
-  /* ---------- порядок карточек ---------- */
   function buildOrderList(box, opts) {
     if (!box) return;
     const animate = opts && opts.animate !== undefined ? !!opts.animate : performance.now() > orderQuietUntil;
@@ -1137,9 +1095,9 @@ window.Shnuk = window.Shnuk || {};
     }
     const dt = $('deck').querySelector('[data-date]');
     if (dt) dt.textContent = dateLong(d);
+    bus.emit('tick', d);
   }
 
-  /* ---------- лист часов ---------- */
   function openClockSheet() {
     const el = document.createElement('div');
     el.innerHTML = `<div class="sec">Обои карточки часов</div>
@@ -1152,6 +1110,7 @@ window.Shnuk = window.Shnuk || {};
       <div class="group">
         <div class="row"><span class="row-ic">${icon('edit')}</span><span class="row-main"><span class="row-label">Часы словами</span></span><button class="sw" data-sw="words" role="switch" aria-checked="${sys.cfg.words !== false}"><i></i></button></div>
         <div class="row"><span class="row-ic">${icon('clock')}</span><span class="row-main"><span class="row-label">Секунды</span></span><button class="sw" data-sw="seconds" role="switch" aria-checked="${sys.cfg.seconds !== false}"><i></i></button></div>
+        <button class="row" data-calib><span class="row-ic">${icon('tune')}</span><span class="row-main"><span class="row-label">Калибровка статус-бара</span><span class="row-sub">точное положение числа внутри батарейки</span></span><span class="row-val">${icon('chevR')}</span></button>
       </div>`;
     el.querySelectorAll('video[data-fbv]').forEach(v => v.addEventListener('error', () => { const fb = v.dataset.fbv; if (fb) { delete v.dataset.fbv; v.src = fb; } }, { once: true }));
     const sh = sheet({
@@ -1162,6 +1121,7 @@ window.Shnuk = window.Shnuk || {};
         window.removeEventListener('pointercancel', up);
       }
     });
+    el.querySelector('[data-calib]').addEventListener('click', () => { sh.close(); sys.open('calib'); });
     const row = el.querySelector('[data-ck]');
     const tiles = [...row.querySelectorAll('[data-w]')];
     const GAP = 10;
@@ -1220,7 +1180,6 @@ window.Shnuk = window.Shnuk || {};
   }
   sys.openClockSheet = openClockSheet;
 
-  /* ---------- программы ---------- */
   function ctxFor(el, id) {
     const disp = [];
     return {
@@ -1295,7 +1254,6 @@ window.Shnuk = window.Shnuk || {};
     if (!handled) sys.close();
   };
 
-  /* ---------- пользовательские программы ---------- */
   const slug = s => String(s || 'app').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-').replace(/^-|-$/g, '').slice(0, 28) || 'app';
   sys.slug = slug;
   async function codeHash(code) {
@@ -1397,7 +1355,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     return d.app;
   };
 
-  /* ---------- уведомления ---------- */
   async function notify({ app = 'system', title, body = '', silent = false }) {
     const rec = { id: uid(), app, title, body, createdAt: Date.now(), read: false };
     await DB.put('notifications', rec);
@@ -1412,7 +1369,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
   }
   sys.notify = notify;
 
-  /* ---------- полный экран ---------- */
   function fsLock() {
     const os = $('os');
     os.dataset.fslock = '1';
@@ -1448,7 +1404,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
   document.addEventListener('fullscreenchange', () => { sys.fs = !!document.fullscreenElement; if (!sys.fs) sys.pseudoFs = false; fsLock(); paintFs(); setTimeout(resize, 140); });
   document.addEventListener('webkitfullscreenchange', () => { sys.fs = !!document.webkitFullscreenElement; fsLock(); paintFs(); setTimeout(resize, 140); });
 
-  /* ---------- приветствие ---------- */
   function introSheet() {
     const el = document.createElement('div');
     el.innerHTML = `<img class="intro-img" src="os-system.png" alt="" data-fb="logo.png">
@@ -1525,7 +1480,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     const land = w > h;
     os.dataset.orient = land ? 'landscape' : 'portrait';
     os.dataset.compact = land && h <= 460 ? 'on' : 'off';
-    /* F11/развёрнутое окно браузера тоже считаем полным экраном */
     sys.fsAuto = !document.fullscreenElement && !document.webkitFullscreenElement
       && Math.abs(window.innerHeight - screen.height) < 2 && Math.abs(window.innerWidth - screen.width) < 2;
     paintFs();
@@ -1536,7 +1490,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     bus.emit('resize');
   }
 
-  /* ---------- старт ---------- */
   async function boot() {
     if (sys.booted) return; sys.booted = true;
     mountSysIcons();
@@ -1545,6 +1498,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     sys.cfg = { ...DB.DEF };
     rows.forEach(r => { if (r.key in sys.cfg || r.key.startsWith('uapp:')) sys.cfg[r.key] = r.value; });
     if (!Array.isArray(sys.cfg.cardOrder)) sys.cfg.cardOrder = [...DB.DEF.cardOrder];
+    sys.cfg.calib = { ...CALIB_DEF, ...(sys.cfg.calib || {}) };
     delete sys.cfg.cardOff; delete sys.cfg.format24; delete sys.cfg.wallPhoto; delete sys.cfg.wallBlur; delete sys.cfg.sound;
     if (!['video', 'wall1', 'wall2'].includes(sys.cfg.wall)) sys.cfg.wall = 'video';
     if (!['light', 'dark'].includes(sys.cfg.theme)) sys.cfg.theme = 'light';
@@ -1557,6 +1511,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     os.style.setProperty('--dim', String((1 - sys.cfg.brightness) * .7));
     document.documentElement.dataset.theme = sys.cfg.theme;
     try { localStorage.setItem('shnuk2-theme', sys.cfg.theme); } catch (e) {}
+    applyCalib();
 
     await loadApps();
     buildDeck();

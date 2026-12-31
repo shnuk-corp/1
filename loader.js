@@ -1,6 +1,5 @@
 /* Загрузчик ShnukOS: ядро и программы, затем тёплый прогрев картинок,
-   шрифтов и медиа один раз до показа интерфейса.
-   Никакой локальной установки и обновлений — система просто грузится с файлов. */
+   шрифтов и медиа один раз до показа интерфейса. */
 (function () {
   'use strict';
   if (window.__BOT) return;
@@ -55,37 +54,32 @@
     });
   }
 
-  /* ---------- ядро и программы: строго по порядку ---------- */
   add(14, function () {
     return loadCss('styles.css?v=' + Date.now())
       .then(function () { return loadScript('system.js?v=' + Date.now()); })
       .then(function () { return loadScript('app-files.js?v=' + Date.now()); })
       .then(function () { return loadScript('app-gallery.js?v=' + Date.now()); })
       .then(function () { return loadScript('app-settings.js?v=' + Date.now()); })
+      .then(function () { return loadScript('app-calib.js?v=' + Date.now()); })
       .then(function () { return loadScript('app-rec.js?v=' + Date.now()); })
       .then(function () { return loadScript('app-world.js?v=' + Date.now()); });
   });
 
-  /* ---------- картинки интерфейса, параллельно ---------- */
   ['logo.png', 'os-system.png', 'wall1.png', 'wall2.png',
     'files.png', 'photos.png', 'settings.png', 'rec.png', 'world.png',
     'apps.png', 'apps-dark.png'].forEach(function (src) {
     add(1, function () { return loadImg(src); });
   });
 
-  /* в Яндекс.Браузере индикатор заряда не показывается — картинки не нужны */
-  if (!window.__YANDEX) {
-    ['battery-100.png', 'battery-90.png', 'battery-80.png', 'battery-50.png',
-      'battery-30.png', 'battery-20.png', 'battery-10.png', 'battery-5.png'].forEach(function (src) {
-      add(1, function () { return loadImg(src); });
-    });
-  }
+  ['battery-100.png', 'battery-90.png', 'battery-80.png', 'battery-50.png',
+    'battery-30.png', 'battery-20.png', 'battery-10.png', 'battery-5.png'].forEach(function (src) {
+    add(1, function () { return loadImg(src); });
+  });
 
   [1, 2, 3].forEach(function (n) {
     add(1, function () { return loadImg('wellcome-img' + n + '.png', ['wellcome-img' + n + '.jpg', 'wellcome-img' + n + '.webp']); });
   });
 
-  /* ---------- шрифты ---------- */
   add(1, function () {
     return Promise.all([
       loadFont('400 16px Tektur'), loadFont('500 16px Tektur'),
@@ -104,7 +98,6 @@
     ]);
   });
 
-  /* ---------- живые обои: прогрев метаданных ---------- */
   add(1, function () { return warmVideo('wall.mp4'); });
   add(1, function () { return warmVideo('wall-horizontal.mp4'); });
 
