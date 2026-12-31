@@ -11,6 +11,7 @@
 :root{
   color-scheme:light;
   --kb:0px;
+  --stat-inv:#0a0a0a;
   --paper:#fff;--bg:#f2f2f2;--card:#fff;--field:#ececec;--sunk:#e0e0e0;--line:rgba(10,10,10,.1);
   --ink:#0a0a0a;--ink2:rgba(10,10,10,.6);--ink3:rgba(10,10,10,.38);
   --red:#e10600;--orange:#ff6a00;--amber:#ffab00;--green:#0a8f3c;--cyan:#00a3b4;--blue:#1450d8;--violet:#6b3df0;--magenta:#d6006e;
@@ -88,21 +89,32 @@ img{display:block}
 .q-empty{gap:16px;padding-bottom:52px}
 
 /* ---------- статус-индикаторы полного экрана ----------
-   индикаторы живут ВНУТРИ полосы выреза, выше границы безопасной зоны:
-   центр строки ставится в середину env(safe-area-inset-top) — на одну
-   линию с глазком камеры, как настоящий системный статус-бар.
-   margin-top:-7px центрирует 14-пиксельную строку по этой точке,
-   clamp не даёт уйти ниже 24px даже при аномально большом inset,
-   а при нулевом вырезе строка прижимается к самой кромке (3px). */
-.stat-corner{position:absolute;z-index:132;top:10px;top:clamp(10px,calc(env(safe-area-inset-top,0px) * .5),24px);margin-top:-7px;display:flex;align-items:center;gap:7px;font-family:"Tektur SemiCondensed";font-weight:600;font-size:13px;line-height:1;letter-spacing:.06em;color:#fff;pointer-events:none;font-variant-numeric:tabular-nums;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
+   Часы и число заряда набраны одним и тем же шрифтом, начертанием
+   и трекингом (--stat-font / --stat-weight / --stat-tracking), меняется
+   только кегль — цифра должна поместиться внутри корпуса батарейки.
+   Часы и батарея стоят на одной оптической линии: смещение корпуса
+   батарейки внутри её рамки (--clock-dy) применяется и к часам.
+   Число заряда — без обводки, по центру видимого корпуса картинки,
+   и всегда противоположно фону: светлый фон → белые цифры,
+   тёмный фон → чёрные цифры. */
+.stat-corner{position:absolute;z-index:132;top:13px;top:clamp(13px,calc(env(safe-area-inset-top,0px) * .5 + 3px),27px);height:16px;margin-top:-8px;display:flex;align-items:center;gap:7px;--stat-font:"Tektur SemiCondensed";--stat-weight:600;--stat-tracking:.06em;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:13px;line-height:1;letter-spacing:var(--stat-tracking);font-variant-numeric:tabular-nums;color:#fff;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
 .stat-clock{left:22px;left:max(calc(var(--syspad) + env(safe-area-inset-left,0px)),22px)}
+.stat-clock>span{display:block;font-family:var(--stat-font);font-weight:var(--stat-weight);letter-spacing:var(--stat-tracking);font-variant-numeric:tabular-nums;transform:translateY(var(--clock-dy,0px))}
 .stat-batt{right:22px;right:max(calc(var(--syspad) + env(safe-area-inset-right,0px)),22px)}
 #os[data-fs="on"] .stat-clock,#os[data-fs="on"] .stat-batt[data-ok="1"]{opacity:1;visibility:visible;transform:none}
 #os[data-stat-tone="dark"] .stat-corner{color:#0a0a0a}
-.stat-batt svg{width:27px;height:14px;display:block;flex:none}
-.sb-bolt{display:none}
-.stat-batt.charging .sb-bolt{display:block}
-.stat-batt.charging .sb-fill{opacity:.35}
+#os[data-stat-tone="dark"]{--stat-inv:#fff}
+.sb-body{position:relative;display:block;width:36px;height:16px}
+.sb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s var(--ease),filter .3s var(--ease)}
+.stat-batt.imgok .sb-img{opacity:1}
+#os[data-stat-tone="dark"] .sb-img{filter:invert(1)}
+/* запасной индикатор: показывается, пока картинка не приехала или её нет */
+.sb-fallback{position:absolute;inset:0;display:block;background:color-mix(in srgb,currentColor 30%,transparent);overflow:hidden;transition:opacity .25s var(--ease)}
+.stat-batt.imgok .sb-fallback{opacity:0}
+.sb-fill{position:absolute;left:0;top:0;bottom:0;width:var(--lvl,100%);background:currentColor;display:block;transition:width .35s var(--ease)}
+.sb-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:10px;line-height:1;letter-spacing:var(--stat-tracking);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:var(--stat-inv);transition:color .3s var(--ease)}
+/* отрицательный отступ гасит хвостовой трекинг, чтобы центр цифр совпал с центром корпуса */
+.sb-num>span{display:block;margin-right:calc(var(--stat-tracking) * -1);transform:translate(var(--num-dx,0px),var(--num-dy,0px))}
 
 /* ---------- системные кнопки ---------- */
 .gm{width:22px;height:22px;display:block;overflow:visible;color:inherit;pointer-events:none}
@@ -890,8 +902,8 @@ html[data-theme="dark"] .wd-strip img{filter:brightness(0) invert(1)}
 #os[data-orient="landscape"] .edge-flash{width:clamp(40px,6vw,104px)}
 #os[data-orient="landscape"] .wd-banners{height:clamp(120px,24vh,180px)}
 #os[data-orient="landscape"] .wdc-banner{height:clamp(120px,26vh,180px)}
-/* в альбомной ориентации вырез сбоку: строка прижимается к верхней кромке */
-#os[data-orient="landscape"] .stat-corner{top:10px}
+/* в альбомной ориентации вырез сбоку: строка у верхней кромки, чуть ниже прежнего */
+#os[data-orient="landscape"] .stat-corner{top:13px}
 #os[data-compact="on"]{--sysz:42px;--syspad:12px;--fbh:48px}
 #os[data-compact="on"] .ap-head{min-height:52px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
 #os[data-compact="on"] .ap-ic{width:32px;height:32px}
@@ -941,7 +953,8 @@ html[data-theme="dark"] .wd-strip img{filter:brightness(0) invert(1)}
   .qmark{width:116px;height:84px}
   .rc-main{width:76px;height:76px}
   .stat-corner{font-size:12.5px;gap:6px}
-  .stat-batt svg{width:25px;height:13px}
+  .sb-body{width:33px;height:15px}
+  .sb-num{font-size:9.5px}
 }
 @media (max-height:560px){
   .clock{--clock:clamp(20px,5vw,44px)}

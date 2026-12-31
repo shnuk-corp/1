@@ -531,21 +531,128 @@ window.Shnuk = window.Shnuk || {};
     }
     pickImg(c.img).then(url => imgTone(url, 'light')).then(applyTone);
   }
+
+  /* Батарея — картинка своей ступени заряда (80…51 → battery-80 и т.д.).
+     Число без обводки стоит по центру видимого корпуса картинки, а часы
+     слева подтягиваются к той же оптической линии: смещение корпуса
+     батарейки относительно её рамки применяется и к тексту часов. */
+  const BATT_STEPS = [5, 10, 20, 30, 50, 80, 90, 100];
+  const battStep = lvl => BATT_STEPS.find(s => s >= lvl) || 100;
+  function battBody(img) {
+    try {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return null;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, w, h).data;
+      const top = new Int32Array(w).fill(h), bot = new Int32Array(w).fill(-1);
+      let minX = w, maxX = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 20) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < top[x]) top[x] = y;
+            if (y > bot[x]) bot[x] = y;
+          }
+        }
+      }
+      if (maxX < minX) return null;
+      let mh = 0;
+      for (let x = minX; x <= maxX; x++) mh = Math.max(mh, bot[x] - top[x] + 1);
+      let a = maxX, b = minX, t = h, u = -1;
+      for (let x = minX; x <= maxX; x++) {
+        if (bot[x] - top[x] + 1 >= mh * .7) {
+          if (x < a) a = x;
+          if (x > b) b = x;
+          if (top[x] < t) t = top[x];
+          if (bot[x] > u) u = bot[x];
+        }
+      }
+      if (b < a || u < t) return null;
+      return { cx: (a + b + 1) / 2 / w, cy: (t + u + 1) / 2 / h };
+    } catch (e) { return null; }
+  }
+  function inkShift(node) {
+    try {
+      if (!node) return 0;
+      const cs = getComputedStyle(node);
+      const fs = parseFloat(cs.fontSize);
+      if (!fs) return 0;
+      const g = document.createElement('canvas').getContext('2d');
+      g.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+      g.textBaseline = 'alphabetic';
+      const m = g.measureText(node.textContent || '100');
+      const A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent;
+      const ia = m.actualBoundingBoxAscent, id = m.actualBoundingBoxDescent;
+      if (![A, D, ia, id].every(Number.isFinite)) return 0;
+      const baseline = (fs - (A + D)) / 2 + A;
+      return fs / 2 - (baseline - (ia - id) / 2);
+    } catch (e) { return 0; }
+  }
   function mountBattery() {
     const el = $('statBatt');
-    if (!el || !navigator.getBattery) return;
-    navigator.getBattery().then(b => {
-      const paint = () => {
-        const lvl = Math.round(b.level * 100);
-        el.querySelector('[data-bp]').textContent = lvl + '%';
-        el.querySelector('.sb-fill').setAttribute('width', Math.max(1, 17 * b.level).toFixed(1));
-        el.classList.toggle('charging', b.charging);
-        el.dataset.ok = '1';
-      };
-      b.addEventListener('levelchange', paint);
-      b.addEventListener('chargingchange', paint);
-      paint();
-    }).catch(() => {});
+    const clock = $('statClock');
+    const clockText = clock && (clock.querySelector('[data-clocktext]') || clock);
+    const body = el && el.querySelector('.sb-body');
+    const img = el && el.querySelector('[data-bimg]');
+    const lead = el && el.querySelector('[data-bp]');
+    let metrics = null, cur = '';
+    const place = () => {
+      let imgDy = 0;
+      if (el && body) {
+        const W = body.clientWidth, H = body.clientHeight;
+        if (W && H) {
+          let dx = 0, dy = inkShift(lead);
+          if (el.classList.contains('imgok') && img && img.naturalWidth) {
+            const w = img.naturalWidth, h = img.naturalHeight;
+            const s = Math.min(W / w, H / h), dw = w * s, dh = h * s;
+            const ox = (W - dw) / 2, oy = (H - dh) / 2;
+            if (metrics) {
+              dx += ox + metrics.cx * dw - W / 2;
+              imgDy = oy + metrics.cy * dh - H / 2;
+              dy += imgDy;
+            }
+          }
+          el.style.setProperty('--num-dx', dx.toFixed(2) + 'px');
+          el.style.setProperty('--num-dy', dy.toFixed(2) + 'px');
+        }
+      }
+      /* часы встают на ту же линию, что и корпус индикатора заряда */
+      if (clock) clock.style.setProperty('--clock-dy', (inkShift(clockText) + imgDy).toFixed(2) + 'px');
+    };
+    if (el && img) {
+      BATT_STEPS.forEach(s => { const im = new Image(); im.decoding = 'async'; im.src = `battery-${s}.png`; });
+      img.addEventListener('load', () => { metrics = battBody(img); el.classList.add('imgok'); place(); });
+      img.addEventListener('error', () => { el.classList.remove('imgok'); metrics = null; place(); });
+    }
+    if (window.ResizeObserver) {
+      try {
+        const ro = new ResizeObserver(place);
+        if (body) ro.observe(body);
+        if (clock) ro.observe(clock);
+      } catch (e) {}
+    }
+    bus.on('resize', place);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place).catch(() => {});
+    if (el && navigator.getBattery) {
+      navigator.getBattery().then(b => {
+        const paint = () => {
+          const lvl = clamp(Math.round(b.level * 100), 0, 100);
+          el.style.setProperty('--lvl', lvl + '%');
+          if (lead) lead.textContent = String(lvl);
+          const src = `battery-${battStep(lvl)}.png`;
+          if (img && src !== cur) { cur = src; el.classList.remove('imgok'); img.src = src; }
+          el.dataset.ok = '1';
+          place();
+        };
+        b.addEventListener('levelchange', paint);
+        b.addEventListener('chargingchange', paint);
+        paint();
+      }).catch(() => {});
+    }
+    place();
   }
   function mountStatus() {
     mountBattery();
@@ -1025,7 +1132,10 @@ window.Shnuk = window.Shnuk || {};
   function tick() {
     const d = new Date();
     const sc = $('statClock');
-    if (sc) sc.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if (sc) {
+      const t = sc.querySelector('[data-clocktext]') || sc;
+      t.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
     const c = $('deck').querySelector('[data-clock]');
     if (c) {
       const words = sys.cfg.words !== false;

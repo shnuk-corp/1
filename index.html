@@ -95,15 +95,13 @@
 
   <div id="apps"></div>
 
-  <div class="stat-corner stat-clock" id="statClock" aria-hidden="true">00:00</div>
+  <div class="stat-corner stat-clock" id="statClock" aria-hidden="true"><span data-clocktext>00:00</span></div>
   <div class="stat-corner stat-batt" id="statBatt" data-ok="0" aria-hidden="true">
-    <svg viewBox="0 0 28 14" fill="none" aria-hidden="true">
-      <rect x="1" y="1.5" width="22" height="11" stroke="currentColor" stroke-width="1.6"/>
-      <rect x="24.6" y="4.6" width="2.6" height="4.8" fill="currentColor"/>
-      <rect class="sb-fill" x="3.4" y="3.9" width="17" height="6.2" fill="currentColor"/>
-      <path class="sb-bolt" d="M13.6 1.8 9.4 7.6h2.6l-1 4.6 4.4-6h-2.6z" fill="currentColor"/>
-    </svg>
-    <span data-bp>100%</span>
+    <span class="sb-body">
+      <span class="sb-fallback" aria-hidden="true"><i class="sb-fill"></i></span>
+      <img class="sb-img" data-bimg alt="" draggable="false">
+      <b class="sb-num"><span data-bp>100</span></b>
+    </span>
   </div>
 
   <button class="sys-btn sys-fs away" id="fsBtn" aria-label="полный экран" aria-pressed="false"></button>
