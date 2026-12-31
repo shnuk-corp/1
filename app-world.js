@@ -10,9 +10,9 @@ Shnuk.register({
     const giCalm = ui.giCalm || (() => {});
     const giPlay = ui.giPlay || (() => {});
     const giOpen = ui.giOpen || (() => {});
-    const calm = ui.giCalmCheck || (() => false);
+    const osEl = document.getElementById('os');
+    osEl.dataset.onwhite = 'off';
 
-    /* только человекочитаемый текст ошибок */
     const ruErr = e => {
       const m = String(e && e.message || e || '');
       if (/[а-яё]/i.test(m)) return m;
@@ -34,7 +34,7 @@ Shnuk.register({
     const MAX = 500;
     const ID_KEY = 'worldIdentity', SOC_KEY = 'worldSocial', VER_PREFIX = 'wver:';
     const CODE_RE = /^\d{15}$/;
-    const newCode = () => { const a = '0123456789', r = crypto.getRandomValues(new Uint8Array(15)); let s = String(1 + (r[0] % 9)); for (let i = 1; i < 15; i++) s += String(r[i] % 10); return s; };
+    const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(15)); let s = String(1 + (r[0] % 9)); for (let i = 1; i < 15; i++) s += String(r[i] % 10); return s; };
     const keyOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'app';
     const revPlural2 = n => plural(n, ['отзыв', 'отзыва', 'отзывов']);
     const ratePlural = n => plural(n, ['оценка', 'оценки', 'оценок']);
@@ -267,7 +267,7 @@ Shnuk.register({
     function resetScroll() { body.scrollTop = 0; lastY = 0; bar.classList.remove('hide'); }
     function paintTabs() { btns.forEach(b => { const on = b.dataset.act === S.tab; b.classList.toggle('on', on); if (b.hasAttribute('role')) b.setAttribute('aria-selected', String(on)); }); }
     function navState() { ctx.nav(S.view !== 'list' || S.tab === 'mine' || S.filter !== 'all' ? 'back' : 'close'); }
-    function setTab(t) { if (S.tab === t && S.view === 'list') return; S.tab = t; S.view = 'list'; S.cur = null; bar.hidden = false; wdEl.classList.remove('carding'); paintTabs(); paint(); resetScroll(); navState(); ui.haptic(5); }
+    function setTab(t) { if (S.tab === t && S.view === 'list') return; S.tab = t; S.view = 'list'; S.cur = null; bar.hidden = false; wdEl.classList.remove('carding'); osEl.dataset.onwhite = 'off'; paintTabs(); paint(); resetScroll(); navState(); ui.haptic(5); }
 
     function bannerEl(it) {
       const b = document.createElement('button'); b.className = 'wd-banner'; b.type = 'button';
@@ -341,7 +341,7 @@ Shnuk.register({
       row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end); row.addEventListener('lostpointercapture', end);
     }
 
-    /* ---------- карточка + нижний бар действий ---------- */
+    /* ---------- карточка: отзыв только через кнопку «Мой отзыв» ---------- */
     let CARD = null;
     function summaryHTML(key) {
       const st = statsOf(key);
@@ -353,63 +353,55 @@ Shnuk.register({
       return `<article class="wd-rev${own ? ' own' : ''}">
         <header><span class="wd-ava">${initial}</span><span class="wd-who"><b>${esc(r.name)}</b><span>${meta}</span></span>${starsRow(r.rating, 74)}</header>
         <p>${esc(r.text)}</p>
-        ${own ? `<div class="wd-revacts"><button class="wd-mini" data-edit>изменить</button><button class="wd-mini danger" data-drop>удалить</button></div>` : ''}
+        ${own ? `<div class="wd-revacts"><button class="wd-mini danger" data-drop>удалить</button></div>` : ''}
       </article>`;
     }
     function reviewsHTML(key, showAll) {
       const st = statsOf(key);
-      if (!st.n) return `<div class="wd-norev">${si('edit')}<b>Отзывов пока нет</b><span>Поставьте оценку и напишите пару строк.</span></div>`;
+      if (!st.n) return `<div class="wd-norev">${si('edit')}<b>Отзывов пока нет</b><span>Нажмите «Мой отзыв», поставьте оценку и напишите пару строк.</span></div>`;
       const list = showAll ? st.revs : st.revs.slice(0, 6);
       return `<div class="wd-revlist">${list.map(r => reviewHTML(r, r.id === ME.id)).join('')}</div>${st.revs.length > 6 ? `<button class="wd-more" data-more>${showAll ? 'свернуть' : `показать все ${st.revs.length} ${revPlural2(st.revs.length)}`}</button>` : ''}`;
     }
-    function refreshSocial() {
-      if (!CARD || !CARD.el || !CARD.el.isConnected) return;
-      const key = CARD.key;
-      const sum = CARD.el.querySelector('[data-social]');
-      if (sum) sum.innerHTML = summaryHTML(key);
-      const box = CARD.el.querySelector('[data-revlist]');
-      if (box) {
-        box.innerHTML = reviewsHTML(key, CARD.showAll);
-        box.querySelector('[data-more]')?.addEventListener('click', () => { CARD.showAll = !CARD.showAll; refreshSocial(); });
-        box.querySelector('[data-edit]')?.addEventListener('click', () => { const own = statsOf(key).own; if (!own) return; CARD.rating = own.rating; CARD.name.value = own.name; CARD.text.value = own.text; CARD.paintPicker(); CARD.countLeft(); CARD.syncSend(); CARD.text.focus(); });
-        box.querySelector('[data-drop]')?.addEventListener('click', () => ui.confirm('Удалить отзыв', 'Ваш отзыв и оценка исчезнут. Отзыв можно написать заново.', 'удалить', async () => { await dropReview(key); CARD.rating = 0; CARD.text.value = ''; CARD.paintPicker(); CARD.countLeft(); CARD.syncSend(); }, '#e10600'));
-      }
-      updateBadges();
+    function composeButtonHTML() {
+      return `<button class="btn ghost wd-myrev" data-myrev>${si('edit')}Мой отзыв</button>`;
     }
-    function cardShell({ title, iconData, desc, barActs, note, key, repo }) {
-      leaveCard(true);
-      S.view = 'card'; bar.hidden = true; wdEl.classList.add('carding'); ctx.nav('back');
-      const bg = iconData ? ` style="background-image:url('${iconData}')"` : '';
-      const el = document.createElement('div'); el.className = 'wdc';
-      el.innerHTML = `<div class="wdc-banner${iconData ? '' : ' noimg'}"><span class="wd-b-img"${bg}></span>${iconData ? `<span class="wd-b-blur"${bg}></span>` : `<span class="wd-b-ph">${si('apps')}</span>`}<b class="wd-b-t">${esc(title)}</b></div>
-        <div class="wdc-body scroll">
-          <div class="wdc-social" data-social></div>
-          ${note || ''}
-          <p class="wdc-desc">${esc(desc || 'Описание не указано автором программы.')}</p>
-          <div class="wd-reviews">
-            <div class="wd-sechead"><b>Отзывы и оценки</b><span class="wd-repo">${si('package')}${esc(repo)}</span></div>
-            <div class="wd-compose">
-              <div class="wd-composehead"><b data-composetitle>Ваш отзыв</b><span class="wd-left" data-left>${MAX}</span></div>
-              <div class="wd-pick" data-pick role="radiogroup" aria-label="оценка от 1 до 5">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="false" aria-label="${n} из 5" data-v="${n}">${starOne}</button>`).join('')}<span class="wd-picklabel" data-picklabel>оцените программу</span></div>
-              <input class="input wd-input" data-name maxlength="24" placeholder="Как вас подписать" value="${esc(ME.name)}" aria-label="имя автора отзыва">
-              <textarea class="wd-text" data-text maxlength="${MAX}" placeholder="До ${MAX} символов" aria-label="текст отзыва"></textarea>
-              <div class="wd-composefoot"><button class="btn" data-send disabled>отправить отзыв</button></div>
-            </div>
-            <div data-revlist></div>
-          </div>
-        </div>
-        <div class="fm-bar wdc-bar${barActs.length > 2 ? ' three' : ''}" data-cbar>${barActs.map(a => `<button class="fb-btn" data-ca="${a.act}" data-anim aria-label="${esc(a.label)}">${a.icon}</button>`).join('')}</div>`;
-      wdEl.appendChild(el);
-      el.querySelectorAll('[data-ca]').forEach(b => b.addEventListener('click', () => { giPlay(b); aDispatch(b.dataset.ca); }));
-      CARD = { key, el, rating: 0, showAll: false, name: el.querySelector('[data-name]'), text: el.querySelector('[data-text]'), send: el.querySelector('[data-send]'), pick: el.querySelector('[data-pick]'), label: el.querySelector('[data-picklabel]'), left: el.querySelector('[data-left]'), title: el.querySelector('[data-composetitle]') };
+    function composeFormHTML(key) {
       const own = statsOf(key).own;
-      if (own) { CARD.rating = own.rating; CARD.text.value = own.text; CARD.name.value = own.name; }
+      return `<div class="wd-compose">
+        <div class="wd-composehead"><b>${own ? 'Изменить отзыв' : 'Ваш отзыв'}</b><span class="wd-left" data-left>${MAX}</span></div>
+        <div class="wd-pick" data-pick role="radiogroup" aria-label="оценка от 1 до 5">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="false" aria-label="${n} из 5" data-v="${n}">${starOne}</button>`).join('')}<span class="wd-picklabel" data-picklabel>оцените программу</span></div>
+        <input class="input wd-input" data-name maxlength="24" placeholder="Как вас подписать" value="${esc(own ? own.name : ME.name)}" aria-label="имя автора отзыва">
+        <textarea class="wd-text" data-text maxlength="${MAX}" placeholder="До ${MAX} символов" aria-label="текст отзыва">${own ? esc(own.text) : ''}</textarea>
+        <div class="wd-composefoot"><button class="btn ghost" data-cancel>отмена</button><button class="btn" data-send disabled>${own ? 'изменить отзыв' : 'отправить отзыв'}</button></div>
+      </div>`;
+    }
+    function renderCompose() {
+      if (!CARD || !CARD.el || !CARD.el.isConnected) return;
+      const box = CARD.el.querySelector('[data-composebox]');
+      if (!box) return;
+      box.innerHTML = CARD.editing ? composeFormHTML(CARD.key) : composeButtonHTML();
+      if (!CARD.editing) {
+        box.querySelector('[data-myrev]').addEventListener('click', () => {
+          const own = statsOf(CARD.key).own;
+          CARD.rating = own ? own.rating : 0;
+          CARD.editing = true;
+          renderCompose();
+          ui.haptic(5);
+          const t = CARD.el.querySelector('[data-text]');
+          if (t) t.focus({ preventScroll: true });
+        });
+        return;
+      }
+      CARD.name = box.querySelector('[data-name]');
+      CARD.text = box.querySelector('[data-text]');
+      CARD.send = box.querySelector('[data-send]');
+      CARD.pick = box.querySelector('[data-pick]');
+      CARD.label = box.querySelector('[data-picklabel]');
+      CARD.left = box.querySelector('[data-left]');
       function paintPicker() {
         const v = CARD.rating;
         [...CARD.pick.querySelectorAll('button')].forEach(b => { const n = +b.dataset.v; b.classList.toggle('on', n <= v); b.setAttribute('aria-checked', String(n === v)); });
         CARD.label.textContent = v ? `${v} из 5` : 'оцените программу';
-        CARD.title.textContent = statsOf(key).own ? 'Изменить отзыв' : 'Ваш отзыв';
-        CARD.send.textContent = statsOf(key).own ? 'изменить отзыв' : 'отправить отзыв';
       }
       function countLeft() { const left = MAX - CARD.text.value.length; CARD.left.textContent = String(left); CARD.left.classList.toggle('warn', left <= 60); CARD.left.classList.toggle('out', left <= 0); }
       function syncSend() { CARD.send.disabled = !(CARD.rating >= 1 && CARD.text.value.trim().length); }
@@ -420,8 +412,55 @@ Shnuk.register({
       });
       CARD.pick.addEventListener('pointerleave', () => CARD.pick.querySelectorAll('button').forEach(x => x.classList.remove('hi')));
       CARD.text.addEventListener('input', () => { countLeft(); syncSend(); });
-      CARD.send.addEventListener('click', async () => { if (CARD.send.disabled) return; CARD.send.disabled = true; await sendReview(key, { text: CARD.text.value, rating: CARD.rating, name: CARD.name.value }); paintPicker(); syncSend(); });
+      box.querySelector('[data-cancel]').addEventListener('click', () => {
+        const own = statsOf(CARD.key).own;
+        CARD.editing = false;
+        CARD.rating = own ? own.rating : 0;
+        renderCompose();
+      });
+      CARD.send.addEventListener('click', async () => {
+        if (CARD.send.disabled) return;
+        CARD.send.disabled = true;
+        await sendReview(CARD.key, { text: CARD.text.value, rating: CARD.rating, name: CARD.name.value });
+        CARD.editing = false;
+        renderCompose();
+      });
       paintPicker(); countLeft(); syncSend();
+    }
+    function refreshSocial() {
+      if (!CARD || !CARD.el || !CARD.el.isConnected) return;
+      const key = CARD.key;
+      const sum = CARD.el.querySelector('[data-social]');
+      if (sum) sum.innerHTML = summaryHTML(key);
+      const box = CARD.el.querySelector('[data-revlist]');
+      if (box) {
+        box.innerHTML = reviewsHTML(key, CARD.showAll);
+        box.querySelector('[data-more]')?.addEventListener('click', () => { CARD.showAll = !CARD.showAll; refreshSocial(); });
+        box.querySelector('[data-drop]')?.addEventListener('click', () => ui.confirm('Удалить отзыв', 'Ваш отзыв и оценка исчезнут. Написать новый можно кнопкой «Мой отзыв».', 'удалить', async () => { await dropReview(key); CARD.rating = 0; CARD.editing = false; renderCompose(); }, '#e10600'));
+      }
+      updateBadges();
+    }
+    function cardShell({ title, iconData, desc, barActs, note, key, repo }) {
+      leaveCard(true);
+      S.view = 'card'; bar.hidden = true; wdEl.classList.add('carding'); osEl.dataset.onwhite = 'on'; ctx.nav('back');
+      const bg = iconData ? ` style="background-image:url('${iconData}')"` : '';
+      const el = document.createElement('div'); el.className = 'wdc';
+      el.innerHTML = `<div class="wdc-banner${iconData ? '' : ' noimg'}"><span class="wd-b-img"${bg}></span>${iconData ? `<span class="wd-b-blur"${bg}></span>` : `<span class="wd-b-ph">${si('apps')}</span>`}<b class="wd-b-t">${esc(title)}</b></div>
+        <div class="wdc-body scroll">
+          <div class="wdc-social" data-social></div>
+          ${note || ''}
+          <p class="wdc-desc">${esc(desc || 'Описание не указано автором программы.')}</p>
+          <div class="wd-reviews">
+            <div class="wd-sechead"><b>Отзывы и оценки</b><span class="wd-repo">${si('package')}${esc(repo)}</span></div>
+            <div class="wd-composebox" data-composebox></div>
+            <div data-revlist></div>
+          </div>
+        </div>
+        <div class="fm-bar wdc-bar" data-cbar>${barActs.map(a => `<button class="fb-btn" data-ca="${a.act}" data-anim aria-label="${esc(a.label)}">${a.icon}</button>`).join('')}</div>`;
+      wdEl.appendChild(el);
+      el.querySelectorAll('[data-ca]').forEach(b => b.addEventListener('click', () => { giPlay(b); aDispatch(b.dataset.ca); }));
+      CARD = { key, el, rating: 0, showAll: false, editing: false, name: null, text: null, send: null, pick: null, label: null, left: null };
+      renderCompose();
       refreshSocial(); giOpen(el, 90);
       return el;
     }
@@ -430,7 +469,7 @@ Shnuk.register({
       const c = wdEl.querySelector('.wdc'); if (c) c.remove();
       CARD = null; aDispatch = () => {};
       if (quiet) return;
-      S.view = 'list'; S.cur = null; bar.hidden = false; wdEl.classList.remove('carding'); paint(); resetScroll(); navState();
+      S.view = 'list'; S.cur = null; bar.hidden = false; wdEl.classList.remove('carding'); osEl.dataset.onwhite = 'off'; paint(); resetScroll(); navState();
     }
     function card(it) {
       S.cur = it.path;
@@ -530,7 +569,7 @@ Shnuk.register({
     }
 
     ctx.on('apps', () => { if (S.view === 'list') paint(); });
-    ctx.cleanup(() => { giCalm(); disconnect(); clearTimeout(CLOUD.saveT); clearTimeout(stripT); window.removeEventListener('resize', onResize); try { db.put('settings', { key: SOC_KEY, value: { apps: SOC.apps, pending: SOC.pending } }); } catch (e) {} });
+    ctx.cleanup(() => { giCalm(); disconnect(); clearTimeout(CLOUD.saveT); clearTimeout(stripT); window.removeEventListener('resize', onResize); osEl.dataset.onwhite = 'off'; try { db.put('settings', { key: SOC_KEY, value: { apps: SOC.apps, pending: SOC.pending } }); } catch (e) {} });
 
     paintTabs(); paint();
     requestAnimationFrame(buildStrip);

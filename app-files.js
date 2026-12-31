@@ -92,18 +92,8 @@ Shnuk.register({
     const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
     const sheet = o => ui.sheet(o);
     const confirm = (t, x, l, fn, a) => ui.confirm(t, x, l, fn, a);
-
-    /* только человекочитаемый текст ошибок, без технических строк */
-    const ruErr = e => {
-      const m = String(e && e.message || e || '');
-      if (/[а-яё]/i.test(m)) return m;
-      if (/404|not found/i.test(m)) return 'файл не найден';
-      if (/403|429|forbidden|rate/i.test(m)) return 'сервер ограничил запросы';
-      if (/fetch|network|abort|timeout|load/i.test(m)) return 'нет связи с сервером';
-      if (/quota|storage/i.test(m)) return 'не хватает памяти';
-      if (/json|parse/i.test(m)) return 'файл повреждён';
-      return 'что-то пошло не так';
-    };
+    const osEl = document.getElementById('os');
+    osEl.dataset.onwhite = 'off';
 
     const IMG = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i, VID = /\.(mp4|webm|mov|m4v|mkv|ogv)$/i, AUD = /\.(mp3|wav|ogg|m4a|aac|flac|opus|webm)$/i, TXT = /\.(txt|md|json|js|jsx|html|css|py|csv|log|xml|yml)$/i;
     const kindOf = (n, m) => { const s = String(n || '').toLowerCase(), t = String(m || ''); if (VID.test(s) || /^video\//.test(t)) return 'video'; if (IMG.test(s) || /^image\//.test(t)) return 'image'; if (AUD.test(s) || /^audio\//.test(t)) return 'audio'; if (/\.zip$/.test(s) || /zip/.test(t)) return 'archive'; if (/\.shnuk$/.test(s)) return 'app'; if (TXT.test(s) || /^text\//.test(t)) return 'text'; return 'file'; };
@@ -115,7 +105,7 @@ Shnuk.register({
     const url = b => { const u = URL.createObjectURL(b); S.urls.push(u); return u; };
     const media = [];
     const stopMedia = () => media.forEach(m => { try { m.pause(); } catch (e) {} });
-    ctx.cleanup(() => { giCalm(); S.urls.forEach(u => URL.revokeObjectURL(u)); stopMedia(); if (playerEl) { playerEl.remove(); playerEl = null; } sys.hideSysBtns(false); });
+    ctx.cleanup(() => { giCalm(); S.urls.forEach(u => URL.revokeObjectURL(u)); stopMedia(); if (playerEl) { playerEl.remove(); playerEl = null; } sys.hideSysBtns(false); osEl.dataset.onwhite = 'off'; });
 
     const locked = () => S.tab === 'files' && S.path[0] === 'system';
     const safeName = s => String(s || 'запись').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 46) || 'запись';
@@ -166,7 +156,7 @@ Shnuk.register({
       </div>
     </div>`;
     const fmEl = root.querySelector('.fm'), pathBar = root.querySelector('[data-path]'), body = root.querySelector('[data-body]'), bar = root.querySelector('[data-bar]'), btns = [...bar.querySelectorAll('.fb-btn')];
-    const setPreviewMode = on => fmEl.classList.toggle('previewing', !!on);
+    const setPreviewMode = on => { fmEl.classList.toggle('previewing', !!on); osEl.dataset.onwhite = on ? 'on' : 'off'; };
 
     let pid = null, armed = null, playedBtn = null;
     const btnAt = clientX => btns.find(b => { const r = b.getBoundingClientRect(); return clientX >= r.left && clientX <= r.right; }) || null;
@@ -256,7 +246,6 @@ Shnuk.register({
       preview(e);
     }
 
-    /* ---------- полноэкранный плеер видео ---------- */
     const PLAY = '<span class="pp-play"></span>', PAUSE = '<span class="pp-pause"><i></i><i></i></span>';
     function closePlayer() {
       if (!playerEl) return;
@@ -302,7 +291,6 @@ Shnuk.register({
       v.src = url(e.blob); v.load();
     }
 
-    /* ---------- предпросмотр ---------- */
     async function preview(e) {
       S.view = 'preview'; S.cur = e.id; setPreviewMode(true); pathBar.hidden = true; bar.hidden = true; navState();
       const kic = KIND_ICON[e.kind] || 'file';
@@ -321,66 +309,75 @@ Shnuk.register({
       body.querySelector('[data-img]')?.addEventListener('error', () => { const pv = body.querySelector('.pv'); if (pv) pv.innerHTML = `<div class="pv-empty">${si('photo')}<b>Кадр не читается</b><span>Формат не поддерживается браузером.</span></div>`; }, { once: true });
       body.querySelector('[data-dl]')?.addEventListener('click', () => ui.download(e.name, e.blob));
     }
-
-    /* ---------- аудиоплеер: корректное время, перемотка, конец, ошибки ---------- */
     function audioPlayer(e) {
       const a = new Audio();
       a.preload = 'metadata';
       a.src = url(e.blob);
       media.push(a);
-      const hs = (e.peaks && e.peaks.length ? e.peaks : Array.from({ length: 56 }, (_, i) => 18 + Math.abs(Math.sin(i * .33)) * 70)).slice(0, 96);
-      const bars = hs.map(v => `<i style="height:${Math.max(6, Math.min(100, v))}%"></i>`).join('');
       const el = document.createElement('div');
       el.className = 'rp';
       el.innerHTML = `<button class="rp-pp" data-pp aria-label="пуск пауза">${PLAY}</button>
         <div class="rp-mid">
-          <div class="rp-wave" data-w><div class="rp-base">${bars}</div><div class="rp-fill" data-f>${bars}</div></div>
+          <span class="rp-bar" data-w><i class="track"></i><i class="fill" data-f></i><i class="knob" data-k></i></span>
           <div class="rp-time"><span data-c>0:00</span><span data-d>0:00</span></div>
         </div>`;
-      const pp = el.querySelector('[data-pp]'), w = el.querySelector('[data-w]'), f = el.querySelector('[data-f]'),
+      const pp = el.querySelector('[data-pp]'), w = el.querySelector('[data-w]'),
+        f = el.querySelector('[data-f]'), k = el.querySelector('[data-k]'),
         c = el.querySelector('[data-c]'), d = el.querySelector('[data-d]');
-      let total = 0, seeking = false, dead = false;
-
+      let total = (e.ms && e.ms > 0) ? e.ms / 1000 : 0;
+      let probing = false, probed = false;
       const paint = () => {
-        if (dead) return;
-        const p = total ? a.currentTime / total : 0;
-        f.style.clipPath = `inset(0 ${(100 - p * 100).toFixed(2)}% 0 0)`;
-        c.textContent = fmt(a.currentTime);
+        const cur = probing ? 0 : (isFinite(a.currentTime) ? Math.max(0, a.currentTime) : 0);
+        const p = total ? Math.max(0, Math.min(1, cur / total)) : 0;
+        f.style.width = (p * 100).toFixed(2) + '%';
+        k.style.left = (p * 100).toFixed(2) + '%';
+        c.textContent = fmt(cur);
         d.textContent = total ? fmt(total) : '0:00';
       };
+      const probe = () => {
+        if (isFinite(a.duration) && a.duration > 0) { total = a.duration; probed = true; return; }
+        if (probed || probing) return;
+        probing = true;
+        const fix = () => {
+          if (!isFinite(a.duration) || a.duration <= 0) return;
+          total = a.duration; probed = true; probing = false;
+          a.removeEventListener('timeupdate', fix);
+          a.removeEventListener('durationchange', fix);
+          try { a.currentTime = 0; } catch (e2) {}
+          paint();
+        };
+        a.addEventListener('timeupdate', fix);
+        a.addEventListener('durationchange', fix);
+        try { a.currentTime = 1e101; } catch (e2) { probing = false; }
+      };
       const setIcon = playing => { pp.innerHTML = playing ? PAUSE : PLAY; };
-
-      a.addEventListener('loadedmetadata', () => { total = isFinite(a.duration) ? a.duration : 0; paint(); });
-      a.addEventListener('durationchange', () => { total = isFinite(a.duration) ? a.duration : 0; paint(); });
+      a.addEventListener('loadedmetadata', () => { probe(); paint(); });
+      a.addEventListener('durationchange', () => { if (!probing && isFinite(a.duration) && a.duration > 0) { total = a.duration; probed = true; paint(); } });
       a.addEventListener('timeupdate', paint);
-      a.addEventListener('progress', () => { if (!total && isFinite(a.duration) && a.duration) { total = a.duration; paint(); } });
       a.addEventListener('play', () => setIcon(true));
       a.addEventListener('pause', () => setIcon(false));
-      a.addEventListener('ended', () => { setIcon(false); a.currentTime = 0; paint(); });
-      a.addEventListener('error', () => {
-        dead = true;
-        el.outerHTML = `<div class="pv-empty">${si('headphones')}<b>Звук не проигрывается</b><span>Формат не поддерживается браузером. Файл можно скачать.</span></div>`;
-      });
-
+      a.addEventListener('ended', () => { probing = false; setIcon(false); try { a.currentTime = 0; } catch (e2) {} paint(); });
+      a.addEventListener('error', () => { el.outerHTML = `<div class="pv-empty">${si('headphones')}<b>Звук не проигрывается</b><span>Формат не поддерживается браузером. Файл можно скачать.</span></div>`; });
       pp.addEventListener('click', () => {
-        if (dead) return;
-        if (a.paused) { media.forEach(m => { if (m !== a) { try { m.pause(); } catch (x) {} } }); a.play().catch(() => { dead = true; setIcon(false); }); }
+        if (a.paused) { media.forEach(m => { if (m !== a) { try { m.pause(); } catch (x) {} } }); a.play().catch(() => setIcon(false)); }
         else a.pause();
       });
+      let seek = false;
       const at = ev => {
+        if (probing || !total) return;
         const r = w.getBoundingClientRect();
-        const k = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
-        if (total) { a.currentTime = k * total; paint(); }
+        const q = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+        a.currentTime = q * total;
+        paint();
       };
-      w.addEventListener('pointerdown', ev => { seeking = true; try { w.setPointerCapture(ev.pointerId); } catch (x) {} at(ev); });
-      w.addEventListener('pointermove', ev => { if (seeking) at(ev); });
-      w.addEventListener('pointerup', () => { seeking = false; });
-      w.addEventListener('pointercancel', () => { seeking = false; });
+      w.addEventListener('pointerdown', ev => { seek = true; try { w.setPointerCapture(ev.pointerId); } catch (x) {} at(ev); });
+      w.addEventListener('pointermove', ev => { if (seek) at(ev); });
+      w.addEventListener('pointerup', () => { seek = false; });
+      w.addEventListener('pointercancel', () => { seek = false; });
       paint();
       return el;
     }
 
-    /* ---------- удаление ---------- */
     function refuseSheet() { sheet({ title: 'Нельзя', accent: '#e10600', body: `<div class="fm-notehead">${si('lock')}<p class="sh-text">Системные данные ShnukOS удалить нельзя.</p></div>`, actions: [{ label: 'понятно' }] }); }
     function removeEntries(list) {
       const ids = []; let lockedHit = false, label = '';
@@ -396,7 +393,6 @@ Shnuk.register({
       }, '#e10600');
     }
 
-    /* ---------- операции ---------- */
     async function importFiles() {
       const picked = await ui.pickFiles({ multiple: true }); if (!picked.length) return;
       for (const file of picked) {
@@ -437,7 +433,7 @@ Shnuk.register({
         await load(); go(['downloads']); announce();
         sheet({ title: r.updated ? 'Обновлено' : 'Установлено', accent: '#0a8f3c', body: `<div class="fm-notehead">${si('check')}<p class="sh-text">«${esc(r.app.name)}» готова к запуску.</p></div>`, actions: [{ label: 'готово' }, { label: 'открыть', kind: 'ghost', fn: c => { c(); sys.open(r.app.id); } }] });
       } catch (err) {
-        sheet({ title: 'Не установилось', accent: '#e10600', body: `<div class="fm-notehead">${si('x')}<p class="sh-text">${esc(ruErr(err))}</p></div>`, actions: [{ label: 'понятно' }] });
+        sheet({ title: 'Не установилось', accent: '#e10600', body: `<div class="fm-notehead">${si('x')}<p class="sh-text">Пакет повреждён или это не программа ShnukOS.</p></div>`, actions: [{ label: 'понятно' }] });
       }
     }
     function backup() {
@@ -456,7 +452,7 @@ Shnuk.register({
           pack = { shnuk: 'backup', format: 1, version: '2.0', exportedAt: new Date().toISOString(), stores };
           const n = el.querySelector('[data-note]'); n.className = 'note ok';
           n.textContent = `Готово: ${Object.values(stores).reduce((a, b) => a + b.length, 0)} записей · ${bytes(new Blob([JSON.stringify(pack)]).size)}`;
-        } catch (err) { const n = el.querySelector('[data-note]'); n.className = 'note bad'; n.textContent = 'Не собралось: ' + ruErr(err); }
+        } catch (err) { const n = el.querySelector('[data-note]'); n.className = 'note bad'; n.textContent = 'Не собралось.'; }
       })();
     }
     async function restore() {
@@ -470,7 +466,6 @@ Shnuk.register({
       }, '#e10600');
     }
 
-    /* ---------- поиск ---------- */
     function openSearch() {
       const el = document.createElement('div');
       el.innerHTML = `<span class="search">${si('search')}<input data-sq type="text" placeholder="имя файла или папки" aria-label="поиск"></span><div class="fm-sresults scroll" data-sr></div>`;
@@ -489,7 +484,6 @@ Shnuk.register({
       paint(); setTimeout(() => inp.focus(), 280); ctx.cleanup(() => clearTimeout(t));
     }
 
-    /* ---------- меню ---------- */
     function openMenu() {
       const el = document.createElement('div');
       const list = visible(); const pickable = list.filter(e => e.type === 'file' && !e.locked);

@@ -39,7 +39,7 @@
   #boot.out{opacity:0;filter:blur(30px);pointer-events:none}
   @keyframes bl{from{opacity:0;filter:blur(20px);transform:scale(.93)}to{opacity:1;filter:blur(0);transform:none}}
   .boot-fail{width:min(400px,90vw);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;color:#fff;animation:bl .6s cubic-bezier(.16,1,.3,1) backwards}
-  .boot-fail img{width:56px;height:56px;object-fit:contain;animation:none;opacity:.9}
+  .boot-fail img{width:56px;height:56px;object-fit:contain;opacity:.9}
   .boot-fail b{font-size:18px;font-weight:700;line-height:1.25}
   .boot-fail p{font-family:"Tektur SemiCondensed",system-ui,sans-serif;font-size:12.5px;color:rgba(255,255,255,.62);line-height:1.6;max-width:320px}
   .boot-fail .bf-btn{display:inline-flex;align-items:center;justify-content:center;width:100%;height:46px;background:#e10600;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:border-radius .3s cubic-bezier(.16,1,.3,1),transform .3s cubic-bezier(.16,1,.3,1),filter .3s,background .3s}
@@ -65,6 +65,16 @@
       </div>
     </div>
     <div class="wc-foot">
+      <div class="wc-theme" role="group" aria-label="тема системы">
+        <button data-wtheme="light" aria-pressed="true">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="12" r="3.8"/><path d="M12 3.5V6M12 18V20.5M3.5 12H6M18 12H20.5M6 6L7.8 7.8M16.2 16.2L18 18M18 6L16.2 7.8M7.8 16.2L6 18"/></svg>
+          Светлая
+        </button>
+        <button data-wtheme="dark" aria-pressed="false">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" aria-hidden="true"><path d="M19.2 14.2A8.2 8.2 0 1 1 9.8 4.8A6.6 6.6 0 0 0 19.2 14.2Z"/></svg>
+          Тёмная
+        </button>
+      </div>
       <button class="btn btn-go" id="wcGo">Перейти в систему</button>
     </div>
   </section>
@@ -84,6 +94,17 @@
   </main>
 
   <div id="apps"></div>
+
+  <div class="stat-corner stat-clock" id="statClock" aria-hidden="true">00:00</div>
+  <div class="stat-corner stat-batt" id="statBatt" data-ok="0" aria-hidden="true">
+    <svg viewBox="0 0 28 14" fill="none" aria-hidden="true">
+      <rect x="1" y="1.5" width="22" height="11" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="24.6" y="4.6" width="2.6" height="4.8" fill="currentColor"/>
+      <rect class="sb-fill" x="3.4" y="3.9" width="17" height="6.2" fill="currentColor"/>
+      <path class="sb-bolt" d="M13.6 1.8 9.4 7.6h2.6l-1 4.6 4.4-6h-2.6z" fill="currentColor"/>
+    </svg>
+    <span data-bp>100%</span>
+  </div>
 
   <button class="sys-btn sys-fs away" id="fsBtn" aria-label="полный экран" aria-pressed="false"></button>
   <button class="sys-btn sys-back away" id="backBtn" hidden aria-label="назад"></button>
@@ -180,7 +201,6 @@
   })();
 
   if (window.__BOT) return;
-  /* окно аварии: только суть по-русски, без технического текста */
   window.ShnukFail = function (title, text) {
     var b = document.getElementById('boot');
     if (!b) return;
@@ -193,7 +213,7 @@
       '<button class="bf-btn ghost" id="bfReset">сбросить сборку</button></div></div>';
     document.getElementById('bfRetry').onclick = function () { location.reload(); };
     document.getElementById('bfReset').onclick = function () {
-      try { localStorage.removeItem('shnuk2-rev'); } catch (e) {}
+      try { localStorage.removeItem('shnuk2-rev'); localStorage.removeItem('shnuk2-theme'); } catch (e) {}
       var done = false, fin = function () { if (!done) { done = true; location.reload(); } };
       setTimeout(fin, 1200);
       try {

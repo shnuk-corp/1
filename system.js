@@ -74,6 +74,20 @@ window.Shnuk = window.Shnuk || {};
     } else if (t.dataset.wc !== undefined) t.classList.add('miss');
   }, true);
 
+  /* ---------- тёмные варианты фонов ---------- */
+  const imgCache = new Map();
+  function pickImg(base) {
+    if (!isDark()) return Promise.resolve(base);
+    if (imgCache.has(base)) return Promise.resolve(imgCache.get(base));
+    const dark = base.replace(/\.png$/i, '-dark.png');
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => { imgCache.set(base, dark); res(dark); };
+      im.onerror = () => { imgCache.set(base, base); res(base); };
+      im.src = dark;
+    });
+  }
+
   /* ---------- системные кнопки: морфинг крестик ⇄ стрелка ---------- */
   const GM_CHEV = [14.6, 5.4, 8.2, 12, 8.2, 12, 14.6, 18.6];
   const GM_X = [17.4, 6.6, 6.6, 17.4, 6.6, 6.6, 17.4, 17.4];
@@ -392,7 +406,7 @@ window.Shnuk = window.Shnuk || {};
 
   const sys = Shnuk.sys = {
     cfg: {}, active: null, inst: null, win: null, userApps: [],
-    card: 'home', cards: [], booted: false, revealed: false, fs: false, pseudoFs: false
+    card: 'home', cards: [], booted: false, revealed: false, fs: false, pseudoFs: false, fsAuto: false
   };
   Shnuk.register = register;
   Shnuk.ui = { icon, appIcon, esc, uid, pad, clamp, bytes, ago, dateShort, dateLong, plural, dur, sheet, confirm, slider, bindSlider, download, pickFiles, b64, unb64, zipStore, zipRead, sound, haptic, isDark, wordClock };
@@ -414,7 +428,14 @@ window.Shnuk = window.Shnuk || {};
         const t = v === 'dark' ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
         try { localStorage.setItem('shnuk2-theme', t); } catch (e) {}
-        metaColor(); renderOrder(); bus.emit('theme', t);
+        imgCache.clear(); toneCache.clear();
+        metaColor(); renderOrder();
+        if (sys.booted) {
+          Wall.apply();
+          refreshBg();
+          if (!$('welcome').hidden) Welcome.refresh();
+        }
+        bus.emit('theme', t);
         break;
       }
       case 'brightness': os.style.setProperty('--dim', String((1 - v) * .7)); break;
@@ -429,8 +450,9 @@ window.Shnuk = window.Shnuk || {};
   function metaColor() {
     const m = document.querySelector('meta[name="theme-color"]');
     if (!m) return;
+    const dark = isDark();
     const stat = $('deck').dataset.wall === 'static';
-    m.setAttribute('content', sys.active ? (isDark() ? '#0a0c11' : '#ffffff') : sys.card === 'order' ? '#ffffff' : stat ? '#f2f3f6' : '#000000');
+    m.setAttribute('content', sys.active ? (dark ? '#0b0b0c' : '#ffffff') : sys.card === 'order' ? (dark ? '#0f0f10' : '#ffffff') : stat ? (dark ? '#0b0b0c' : '#f2f3f6') : '#070708');
   }
 
   /* ---------- клавиатура ---------- */
@@ -461,21 +483,107 @@ window.Shnuk = window.Shnuk || {};
   document.addEventListener('focusout', () => setTimeout(kbApply, 80));
   sys.kbHeight = () => kbH;
 
+  /* ---------- статус-индикаторы: часы слева, батарея справа, только в полном экране ---------- */
+  const toneCache = new Map();
+  let statSeq = 0;
+  function imgTone(url, fallback) {
+    if (!url) return Promise.resolve(fallback);
+    if (toneCache.has(url)) return Promise.resolve(toneCache.get(url));
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 24; c.height = 8;
+          const g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(im, 0, 0, im.naturalWidth, Math.max(1, Math.round(im.naturalHeight * .14)), 0, 0, 24, 8);
+          const d = g.getImageData(0, 0, 24, 8).data;
+          let s = 0;
+          for (let i = 0; i < d.length; i += 4) s += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
+          const tone = (s / (d.length / 4) / 255) > .55 ? 'dark' : 'light';
+          toneCache.set(url, tone); res(tone);
+        } catch (e) { toneCache.set(url, fallback); res(fallback); }
+      };
+      im.onerror = () => { toneCache.set(url, fallback); res(fallback); };
+      im.src = url;
+    });
+  }
+  function updateStatus() {
+    const seq = ++statSeq;
+    const os = $('os');
+    const applyTone = t => { if (seq === statSeq) os.dataset.statTone = t; };
+    const dark = isDark();
+    if (!$('welcome').hidden) return applyTone(dark ? 'light' : 'dark');
+    if (sys.active) {
+      if (os.dataset.onwhite === 'on') return applyTone('dark');
+      if (sys.active === 'rec') return applyTone('dark');
+      return applyTone(dark ? 'light' : 'dark');
+    }
+    const c = sys.cards[active];
+    if (!c) return applyTone(dark ? 'light' : 'dark');
+    if (c.id === 'order') return applyTone(dark ? 'light' : 'dark');
+    if (c.id === 'home') {
+      if (Wall.isStatic()) {
+        const m = /url\(["']?(.+?)["']?\)/.exec($('bgVid').style.backgroundImage || '');
+        imgTone(m ? m[1] : '', dark ? 'light' : 'dark').then(applyTone);
+        return;
+      }
+      return applyTone('light');
+    }
+    pickImg(c.img).then(url => imgTone(url, 'light')).then(applyTone);
+  }
+  function mountBattery() {
+    const el = $('statBatt');
+    if (!el || !navigator.getBattery) return;
+    navigator.getBattery().then(b => {
+      const paint = () => {
+        const lvl = Math.round(b.level * 100);
+        el.querySelector('[data-bp]').textContent = lvl + '%';
+        el.querySelector('.sb-fill').setAttribute('width', Math.max(1, 17 * b.level).toFixed(1));
+        el.classList.toggle('charging', b.charging);
+        el.dataset.ok = '1';
+      };
+      b.addEventListener('levelchange', paint);
+      b.addEventListener('chargingchange', paint);
+      paint();
+    }).catch(() => {});
+  }
+  function mountStatus() {
+    mountBattery();
+    new MutationObserver(updateStatus).observe($('os'), { attributes: true, attributeFilter: ['data-onwhite', 'data-app', 'data-inApp'] });
+    bus.on('theme', updateStatus);
+    bus.on('cfg', updateStatus);
+    updateStatus();
+  }
+
   /* ---------- обои ---------- */
   const Wall = (() => {
     let a = null, b = null, timer = 0, fading = false, rolling = false, want = false;
     let lastT = -1, lastAt = 0, fails = 0, rebuildAt = 0;
     const host = () => $('bgVid');
     const isStatic = () => $('deck').dataset.wall === 'static';
-    const src = () => $('os').dataset.orient === 'landscape' ? 'wall-horizontal.mp4' : 'wall.mp4';
+    const src = () => {
+      const land = $('os').dataset.orient === 'landscape';
+      const base = land ? 'wall-horizontal.mp4' : 'wall.mp4';
+      return isDark() ? base.replace(/\.mp4$/i, '-dark.mp4') : base;
+    };
+    const fbSrc = () => {
+      const land = $('os').dataset.orient === 'landscape';
+      return land ? 'wall-horizontal.mp4' : 'wall.mp4';
+    };
     function mk() {
       const v = document.createElement('video');
       v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
       v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
       v.preload = 'auto'; v.loop = false; v.decoding = 'async';
       try { v.disablePictureInPicture = true; } catch (e) {}
+      v.dataset.fb = isDark() ? fbSrc() : '';
       v.addEventListener('ended', () => { if (a === v) roll(); });
-      v.addEventListener('error', () => { if (a === v) rebuild(); });
+      v.addEventListener('error', () => {
+        if (a !== v) return;
+        const fb = v.dataset.fb;
+        if (fb) { v.dataset.fb = ''; v.src = fb; v.load(); if (want && !document.hidden) play(v); return; }
+        rebuild();
+      });
       v.addEventListener('stalled', () => { if (a === v) lastAt = Math.min(lastAt, performance.now() - 2600); });
       v.src = src();
       return v;
@@ -555,19 +663,23 @@ window.Shnuk = window.Shnuk || {};
     function setStatic(name) {
       disarm(); clear();
       const h = host();
-      const tryExt = list => {
-        if (!list.length) { h.classList.remove('photo'); $('deck').removeAttribute('data-wall'); fails = 0; mount(); metaColor(); return; }
+      const exts = ['png', 'jpg', 'jpeg', 'webp'];
+      const cands = isDark()
+        ? [...exts.map(x => `${name}-dark.${x}`), ...exts.map(x => `${name}.${x}`)]
+        : exts.map(x => `${name}.${x}`);
+      const tryList = list => {
+        if (!list.length) { h.classList.remove('photo'); $('deck').removeAttribute('data-wall'); fails = 0; mount(); metaColor(); updateStatus(); return; }
         const im = new Image();
         im.onload = () => {
-          h.style.backgroundImage = `url("${name}.${list[0]}")`;
+          h.style.backgroundImage = `url("${list[0]}")`;
           h.classList.add('photo'); h.classList.remove('miss');
           $('deck').dataset.wall = 'static';
-          metaColor();
+          metaColor(); updateStatus();
         };
-        im.onerror = () => tryExt(list.slice(1));
-        im.src = name + '.' + list[0];
+        im.onerror = () => tryList(list.slice(1));
+        im.src = list[0];
       };
-      tryExt(['png', 'jpg', 'jpeg', 'webp']);
+      tryList(cands);
     }
     function apply() {
       const w = sys.cfg.wall, h = host();
@@ -575,7 +687,7 @@ window.Shnuk = window.Shnuk || {};
       h.classList.remove('photo'); h.style.backgroundImage = '';
       $('deck').removeAttribute('data-wall');
       fails = 0; rebuildAt = 0;
-      mount(); metaColor();
+      mount(); metaColor(); updateStatus();
     }
     function pause() { want = false; try { a?.pause(); b?.pause(); } catch (e) {} }
     function resume() {
@@ -589,7 +701,7 @@ window.Shnuk = window.Shnuk || {};
   })();
 
   /* ---------- deck ---------- */
-  let secH = 1, active = 1, ready = false, rafPaint = 0, imgCur = null;
+  let secH = 1, active = 1, ready = false, rafPaint = 0, imgCur = null, bgSeq = 0;
   let scrollIdle = 0, aligning = false, lastUserScroll = 0, anchorT = 0;
   let orderQuietUntil = 0;
   const secs = () => [...$('deckScroll').children];
@@ -739,6 +851,7 @@ window.Shnuk = window.Shnuk || {};
     const vid = $('bgVid'), white = $('bgWhite');
     const A = $('deck').querySelector('[data-bgi="a"]'), B = $('deck').querySelector('[data-bgi="b"]');
     if (c.id === 'order') {
+      bgSeq++;
       white?.classList.add('show');
       vid.classList.remove('show');
       A?.classList.remove('show'); B?.classList.remove('show');
@@ -747,6 +860,7 @@ window.Shnuk = window.Shnuk || {};
     }
     white?.classList.remove('show');
     if (c.id === 'home') {
+      bgSeq++;
       vid.classList.add('show');
       A?.classList.remove('show'); B?.classList.remove('show');
       imgCur = null; Wall.resume();
@@ -755,13 +869,21 @@ window.Shnuk = window.Shnuk || {};
     vid.classList.remove('show');
     Wall.pause();
     if (!A || !B) return;
-    const next = imgCur === A ? B : A;
-    next.style.backgroundImage = `url("${c.img}")`;
-    next.classList.remove('show');
-    void next.offsetWidth;
-    next.classList.add('show');
-    if (imgCur) imgCur.classList.remove('show');
-    imgCur = next;
+    const seq = ++bgSeq;
+    pickImg(c.img).then(url => {
+      if (seq !== bgSeq) return;
+      const next = imgCur === A ? B : A;
+      next.style.backgroundImage = `url("${url}")`;
+      next.classList.remove('show');
+      void next.offsetWidth;
+      next.classList.add('show');
+      if (imgCur) imgCur.classList.remove('show');
+      imgCur = next;
+    });
+  }
+  function refreshBg() {
+    const c = sys.cards[active];
+    if (c) setBg(c);
   }
   function setActive(i, force) {
     const c = sys.cards[i]; if (!c) return;
@@ -770,7 +892,7 @@ window.Shnuk = window.Shnuk || {};
     $('deck').style.setProperty('--accent', c.accent);
     $('bgGlow').style.setProperty('--accent', c.accent);
     $('deck').dataset.card = c.id;
-    setBg(c); metaColor();
+    setBg(c); metaColor(); updateStatus();
     if (!force) { haptic(5); document.dispatchEvent(new CustomEvent('shnuk:edge')); }
     if (c.list) paintMini();
     paintFaces();
@@ -902,6 +1024,8 @@ window.Shnuk = window.Shnuk || {};
   }
   function tick() {
     const d = new Date();
+    const sc = $('statClock');
+    if (sc) sc.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const c = $('deck').querySelector('[data-clock]');
     if (c) {
       const words = sys.cfg.words !== false;
@@ -927,14 +1051,15 @@ window.Shnuk = window.Shnuk || {};
     el.innerHTML = `<div class="sec">Обои карточки часов</div>
       <div class="ck-row" data-ck>${WALLS.map((w, i) => `<button class="ck-tile${sys.cfg.wall === w.id ? ' on' : ''}" data-w="${w.id}" data-i="${i}" aria-pressed="${sys.cfg.wall === w.id}">
         <span class="ck-media">${w.media === 'video'
-          ? `<video muted loop playsinline autoplay preload="metadata" src="wall.mp4" aria-hidden="true"></video>`
-          : `<img src="${w.media}" alt="" data-fb="${w.media.replace(/\.png$/, '.jpg')}|${w.media.replace(/\.png$/, '.webp')}">`}</span>
+          ? `<video muted loop playsinline autoplay preload="metadata" src="${isDark() ? 'wall-dark.mp4' : 'wall.mp4'}" data-fbv="wall.mp4" aria-hidden="true"></video>`
+          : `<img src="${isDark() ? w.media.replace(/\.png$/, '-dark.png') : w.media}" alt="" data-fb="${w.media}|${w.media.replace(/\.png$/, '.jpg')}|${w.media.replace(/\.png$/, '.webp')}">`}</span>
         <span class="ck-name">${esc(w.name)}</span></button>`).join('')}</div>
       <div class="sec">Часы</div>
       <div class="group">
         <div class="row"><span class="row-ic">${icon('edit')}</span><span class="row-main"><span class="row-label">Часы словами</span></span><button class="sw" data-sw="words" role="switch" aria-checked="${sys.cfg.words !== false}"><i></i></button></div>
         <div class="row"><span class="row-ic">${icon('clock')}</span><span class="row-main"><span class="row-label">Секунды</span></span><button class="sw" data-sw="seconds" role="switch" aria-checked="${sys.cfg.seconds !== false}"><i></i></button></div>
       </div>`;
+    el.querySelectorAll('video[data-fbv]').forEach(v => v.addEventListener('error', () => { const fb = v.dataset.fbv; if (fb) { delete v.dataset.fbv; v.src = fb; } }, { once: true }));
     const sh = sheet({
       title: 'Часы и обои', accent: '#e10600', body: el, actions: [{ label: 'готово' }],
       onClose: () => {
@@ -1039,7 +1164,7 @@ window.Shnuk = window.Shnuk || {};
     try { inst = def.mount(el, ctx) || {}; }
     catch (err) {
       console.error(err); ctx.dispose(); el.remove();
-      sheet({ title: 'Программа не открылась', body: `<p class="sh-text">${esc(def.name || id)} · ${esc(err && err.message || 'ошибка')}</p>`, actions: [{ label: 'понятно' }] });
+      sheet({ title: 'Программа не открылась', body: `<p class="sh-text">${esc(def.name || id)} · что-то пошло не так.</p>`, actions: [{ label: 'понятно' }] });
       return;
     }
     sys.active = id; sys.inst = inst; sys.win = el; sys.ctx = ctx;
@@ -1051,7 +1176,7 @@ window.Shnuk = window.Shnuk || {};
     requestAnimationFrame(() => el.classList.remove('pre'));
     Wall.pause();
     haptic(10);
-    metaColor();
+    metaColor(); updateStatus();
   };
   sys.close = fast => {
     if (!sys.active) return;
@@ -1065,7 +1190,7 @@ window.Shnuk = window.Shnuk || {};
     $('os').removeAttribute('data-app');
     if (sys.card === 'home') Wall.resume();
     paintMini();
-    metaColor();
+    metaColor(); updateStatus();
     requestAnimationFrame(() => { settleScroll(); paintFaces(); });
   };
   sys.back = () => {
@@ -1200,12 +1325,13 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     setTimeout(() => { delete os.dataset.fslock; os.classList.remove('syshide'); }, 460);
   }
   function paintFs() {
-    const on = sys.fs || sys.pseudoFs;
+    const on = sys.fs || sys.pseudoFs || sys.fsAuto;
     const b = $('fsBtn');
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', on ? 'выйти из полного экрана' : 'полный экран');
     b.dataset.on = String(on);
     $('os').dataset.fs = on ? 'on' : 'off';
+    updateStatus();
   }
   async function toggleFs() {
     haptic(8);
@@ -1239,15 +1365,23 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     let i = 0, timer = 0;
     const imgs = () => [...$('wcArt').querySelectorAll('img')];
     function sources() {
+      const dark = isDark();
       imgs().forEach((im, k) => {
         const n = k + 1;
-        im.dataset.fb = `wellcome-img${n}.jpg|wellcome-img${n}.jpeg|wellcome-img${n}.webp|wellcome-img${n}.png|wellcome-img${n}`;
-        im.src = `wellcome-img${n}.png`;
+        const light = `wellcome-img${n}.png|wellcome-img${n}.jpg|wellcome-img${n}.jpeg|wellcome-img${n}.webp|wellcome-img${n}`;
+        const chain = dark ? `wellcome-img${n}-dark.png|wellcome-img${n}-dark.jpg|wellcome-img${n}-dark.webp|${light}` : light;
+        im.classList.remove('miss');
+        im.dataset.fb = chain.split('|').slice(1).join('|');
+        im.src = chain.split('|')[0];
       });
     }
     function paint() { imgs().forEach((im, k) => im.classList.toggle('on', k === i)); }
+    function syncTheme() {
+      document.querySelectorAll('[data-wtheme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.wtheme === (isDark() ? 'dark' : 'light'))));
+    }
+    function refresh() { sources(); paint(); syncTheme(); }
     function start() {
-      sources(); paint();
+      refresh();
       clearInterval(timer);
       timer = setInterval(() => { if (!document.hidden) { i = (i + 1) % 3; paint(); } }, 5000);
     }
@@ -1255,6 +1389,14 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     function bind() {
       $('wcArt').addEventListener('click', () => { i = (i + 1) % 3; paint(); });
       $('wcGo').addEventListener('click', enter);
+      document.querySelectorAll('[data-wtheme]').forEach(b => b.addEventListener('click', async () => {
+        const v = b.dataset.wtheme;
+        if ((isDark() ? 'dark' : 'light') === v) return;
+        haptic(8);
+        await sys.set('theme', v);
+      }));
+      bus.on('theme', () => { if (!$('welcome').hidden) refresh(); });
+      syncTheme();
     }
     async function enter() {
       haptic(12);
@@ -1262,9 +1404,9 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
       const w = $('welcome');
       w.classList.add('out');
       revealDeck();
-      setTimeout(() => { w.hidden = true; w.classList.remove('out'); stop(); introSheet(); }, 820);
+      setTimeout(() => { w.hidden = true; w.classList.remove('out'); stop(); introSheet(); updateStatus(); }, 820);
     }
-    return { start, stop, bind, enter };
+    return { start, stop, bind, enter, refresh };
   })();
 
   function revealDeck() {
@@ -1289,6 +1431,10 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     const land = w > h;
     os.dataset.orient = land ? 'landscape' : 'portrait';
     os.dataset.compact = land && h <= 460 ? 'on' : 'off';
+    /* F11/развёрнутое окно браузера тоже считаем полным экраном */
+    sys.fsAuto = !document.fullscreenElement && !document.webkitFullscreenElement
+      && Math.abs(window.innerHeight - screen.height) < 2 && Math.abs(window.innerWidth - screen.width) < 2;
+    paintFs();
     Wall.turn(land ? 'landscape' : 'portrait');
     layoutDeck();
     if (!userNear(420)) quietScroll(clamp(active, 0, sys.cards.length - 1) * trackH());
@@ -1296,7 +1442,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     bus.emit('resize');
   }
 
-  /* ---------- старт: инициализация сразу, показ интерфейса — по ShnukReveal ---------- */
+  /* ---------- старт ---------- */
   async function boot() {
     if (sys.booted) return; sys.booted = true;
     mountSysIcons();
@@ -1325,6 +1471,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     Wall.pause();
     paintFs();
     kbApply();
+    mountStatus();
 
     const sc = $('deckScroll');
     sc.addEventListener('scroll', onScroll, { passive: true });
@@ -1364,7 +1511,6 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     bus.on('files', paintMini);
     setInterval(tick, 1000);
 
-    /* интерфейс показывает загрузчик: полоска → возврат логотипа → 1с → reveal */
     const first = sys.cfg.welcomeDone !== true;
     window.ShnukReveal = () => {
       if (sys.revealed) return; sys.revealed = true;
@@ -1380,6 +1526,7 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
       } else {
         revealDeck();
       }
+      updateStatus();
       setTimeout(() => { resize(); offerUpdate(); }, 1200);
       if (DB.soft) setTimeout(() => sheet({ title: 'Память недоступна', accent: '#ffab00', body: '<p class="sh-text">Браузер не отдал IndexedDB, поэтому файлы и настройки проживут только до перезагрузки.</p>', actions: [{ label: 'понятно' }] }), 1900);
     };
