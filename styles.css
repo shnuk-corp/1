@@ -88,10 +88,13 @@ img{display:block}
 .q-empty{gap:16px;padding-bottom:52px}
 
 /* ---------- статус-индикаторы полного экрана ----------
-   стоят в строке выреза, как системный статус-бар: верхний отступ почти
-   не зависит от safe-area (вырез по центру, индикаторы по краям),
-   а горизонталь учитывает и вырез в альбомной ориентации, и скругления углов */
-.stat-corner{position:absolute;z-index:132;top:12px;top:clamp(11px,calc(env(safe-area-inset-top,0px) * .26),17px);display:flex;align-items:center;gap:7px;font-family:"Tektur SemiCondensed";font-weight:600;font-size:13px;line-height:1;letter-spacing:.06em;color:#fff;pointer-events:none;font-variant-numeric:tabular-nums;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
+   индикаторы живут ВНУТРИ полосы выреза, выше границы безопасной зоны:
+   центр строки ставится в середину env(safe-area-inset-top) — на одну
+   линию с глазком камеры, как настоящий системный статус-бар.
+   margin-top:-7px центрирует 14-пиксельную строку по этой точке,
+   clamp не даёт уйти ниже 24px даже при аномально большом inset,
+   а при нулевом вырезе строка прижимается к самой кромке (3px). */
+.stat-corner{position:absolute;z-index:132;top:10px;top:clamp(10px,calc(env(safe-area-inset-top,0px) * .5),24px);margin-top:-7px;display:flex;align-items:center;gap:7px;font-family:"Tektur SemiCondensed";font-weight:600;font-size:13px;line-height:1;letter-spacing:.06em;color:#fff;pointer-events:none;font-variant-numeric:tabular-nums;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
 .stat-clock{left:22px;left:max(calc(var(--syspad) + env(safe-area-inset-left,0px)),22px)}
 .stat-batt{right:22px;right:max(calc(var(--syspad) + env(safe-area-inset-right,0px)),22px)}
 #os[data-fs="on"] .stat-clock,#os[data-fs="on"] .stat-batt[data-ok="1"]{opacity:1;visibility:visible;transform:none}
@@ -887,7 +890,8 @@ html[data-theme="dark"] .wd-strip img{filter:brightness(0) invert(1)}
 #os[data-orient="landscape"] .edge-flash{width:clamp(40px,6vw,104px)}
 #os[data-orient="landscape"] .wd-banners{height:clamp(120px,24vh,180px)}
 #os[data-orient="landscape"] .wdc-banner{height:clamp(120px,26vh,180px)}
-#os[data-orient="landscape"] .stat-corner{top:9px}
+/* в альбомной ориентации вырез сбоку: строка прижимается к верхней кромке */
+#os[data-orient="landscape"] .stat-corner{top:10px}
 #os[data-compact="on"]{--sysz:42px;--syspad:12px;--fbh:48px}
 #os[data-compact="on"] .ap-head{min-height:52px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
 #os[data-compact="on"] .ap-ic{width:32px;height:32px}
