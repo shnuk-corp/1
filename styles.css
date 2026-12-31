@@ -87,12 +87,14 @@ img{display:block}
 @keyframes qDotPop{0%{transform:translateY(0) scale(1)}28%{transform:translateY(-2.6px) scale(1.15)}58%{transform:translateY(.5px) scale(.96)}80%{transform:translateY(-.4px) scale(1.02)}100%{transform:translateY(0) scale(1)}}
 .q-empty{gap:16px;padding-bottom:52px}
 
-/* ---------- статус-индикаторы полного экрана ---------- */
-.stat-corner{position:absolute;z-index:132;top:calc(10px + env(safe-area-inset-top,0px));display:none;align-items:center;gap:7px;font-family:"Tektur SemiCondensed";font-weight:600;font-size:13px;letter-spacing:.06em;color:#fff;pointer-events:none;font-variant-numeric:tabular-nums;transition:color .3s var(--ease)}
-.stat-clock{left:calc(var(--syspad) + env(safe-area-inset-left,0px))}
-.stat-batt{right:calc(var(--syspad) + env(safe-area-inset-right,0px))}
-#os[data-fs="on"] .stat-clock{display:flex}
-#os[data-fs="on"] .stat-batt[data-ok="1"]{display:flex}
+/* ---------- статус-индикаторы полного экрана ----------
+   стоят в строке выреза, как системный статус-бар: верхний отступ почти
+   не зависит от safe-area (вырез по центру, индикаторы по краям),
+   а горизонталь учитывает и вырез в альбомной ориентации, и скругления углов */
+.stat-corner{position:absolute;z-index:132;top:12px;top:clamp(11px,calc(env(safe-area-inset-top,0px) * .26),17px);display:flex;align-items:center;gap:7px;font-family:"Tektur SemiCondensed";font-weight:600;font-size:13px;line-height:1;letter-spacing:.06em;color:#fff;pointer-events:none;font-variant-numeric:tabular-nums;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
+.stat-clock{left:22px;left:max(calc(var(--syspad) + env(safe-area-inset-left,0px)),22px)}
+.stat-batt{right:22px;right:max(calc(var(--syspad) + env(safe-area-inset-right,0px)),22px)}
+#os[data-fs="on"] .stat-clock,#os[data-fs="on"] .stat-batt[data-ok="1"]{opacity:1;visibility:visible;transform:none}
 #os[data-stat-tone="dark"] .stat-corner{color:#0a0a0a}
 .stat-batt svg{width:27px;height:14px;display:block;flex:none}
 .sb-bolt{display:none}
@@ -885,6 +887,7 @@ html[data-theme="dark"] .wd-strip img{filter:brightness(0) invert(1)}
 #os[data-orient="landscape"] .edge-flash{width:clamp(40px,6vw,104px)}
 #os[data-orient="landscape"] .wd-banners{height:clamp(120px,24vh,180px)}
 #os[data-orient="landscape"] .wdc-banner{height:clamp(120px,26vh,180px)}
+#os[data-orient="landscape"] .stat-corner{top:9px}
 #os[data-compact="on"]{--sysz:42px;--syspad:12px;--fbh:48px}
 #os[data-compact="on"] .ap-head{min-height:52px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
 #os[data-compact="on"] .ap-ic{width:32px;height:32px}
@@ -933,6 +936,8 @@ html[data-theme="dark"] .wd-strip img{filter:brightness(0) invert(1)}
   .wd-pick button .wd-staric{width:23px;height:23px}
   .qmark{width:116px;height:84px}
   .rc-main{width:76px;height:76px}
+  .stat-corner{font-size:12.5px;gap:6px}
+  .stat-batt svg{width:25px;height:13px}
 }
 @media (max-height:560px){
   .clock{--clock:clamp(20px,5vw,44px)}
