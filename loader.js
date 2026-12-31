@@ -1,12 +1,10 @@
 /* Загрузчик ShnukOS: ядро и программы, затем тёплый прогрев картинок,
    шрифтов и медиа один раз до показа интерфейса.
-   Финиш: полоска до 100% → гаснет → логотип возвращается в центр →
-   через 1 секунду система выходит из размытия (ShnukReveal). */
+   Никакой локальной установки и обновлений — система просто грузится с файлов. */
 (function () {
   'use strict';
   if (window.__BOT) return;
   var UI = window.ShnukBootUI || { lift: function () {}, set: function () {}, done: function (cb) { if (cb) cb(); } };
-  window.ShnukBoot = window.ShnukBoot || { info: { mode: 'fresh' } };
   var T0 = performance.now();
   var MIN_MS = 1700;
   UI.lift();
@@ -71,7 +69,9 @@
   /* ---------- картинки интерфейса, параллельно ---------- */
   ['logo.png', 'os-system.png', 'wall1.png', 'wall2.png',
     'files.png', 'photos.png', 'settings.png', 'rec.png', 'world.png',
-    'apps.png', 'apps-dark.png'].forEach(function (src) {
+    'apps.png', 'apps-dark.png',
+    'battery-100.png', 'battery-90.png', 'battery-80.png', 'battery-50.png',
+    'battery-30.png', 'battery-20.png', 'battery-10.png', 'battery-5.png'].forEach(function (src) {
     add(1, function () { return loadImg(src); });
   });
   [1, 2, 3].forEach(function (n) {
@@ -92,6 +92,7 @@
     return Promise.all([
       loadFont('400 16px "Tektur SemiCondensed"'),
       loadFont('500 16px "Tektur SemiCondensed"'),
+      loadFont('600 16px "Tektur SemiCondensed"'),
       loadFont('700 16px "Tektur SemiCondensed"')
     ]);
   });
@@ -109,7 +110,7 @@
       if (window.ShnukReveal) { clearInterval(t); window.ShnukReveal(); }
       else if (++n > 200) {
         clearInterval(t);
-        window.ShnukFail('Система не готова', 'Ядро не ответило после загрузки ресурсов. Перезагрузите страницу.', ['system.js']);
+        window.ShnukFail('Система не готова', 'Ядро не ответило после загрузки ресурсов. Перезагрузите страницу.');
       }
     }, 50);
   }
@@ -123,11 +124,9 @@
     var wait = Math.max(0, MIN_MS - (performance.now() - T0));
     setTimeout(function () {
       if (!window.Shnuk || !window.Shnuk.boot) {
-        window.ShnukFail('Ядро не загрузилось', 'Не найден system.js или одна из программ системы. Проверьте, что все файлы лежат рядом с index.html.', ['system.js', 'app-*.js']);
+        window.ShnukFail('Ядро не загрузилось', 'Не найден system.js или одна из программ системы. Проверьте, что все файлы лежат рядом с index.html.');
         return;
       }
-      /* инициализация идёт за загрузочным экраном,
-         пока полоска завершается и логотип возвращается */
       window.Shnuk.boot();
       UI.done(reveal);
     }, wait);

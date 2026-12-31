@@ -22,7 +22,7 @@
 <style>
   @font-face{font-family:"Tektur";src:url("Tektur-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
   @font-face{font-family:"Tektur";src:url("Tektur-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
-  @font-face{font-family:"Tektur";src:url("Tektur-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+  @font-face{font-family:"Tektur-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
   @font-face{font-family:"Tektur SemiCondensed";src:url("Tektur_SemiCondensed-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
   *{box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;box-shadow:none!important;text-shadow:none!important;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;width:100%;position:fixed;overflow:hidden;background:#000;overscroll-behavior:none}
@@ -208,10 +208,10 @@
       '<b>' + String(title) + '</b>' +
       '<p>' + String(text) + '</p>' +
       '<div class="bf-row"><button class="bf-btn" id="bfRetry">перезагрузить</button>' +
-      '<button class="bf-btn ghost" id="bfReset">сбросить сборку</button></div></div>';
+      '<button class="bf-btn ghost" id="bfReset">сбросить данные</button></div></div>';
     document.getElementById('bfRetry').onclick = function () { location.reload(); };
     document.getElementById('bfReset').onclick = function () {
-      try { localStorage.removeItem('shnuk2-rev'); localStorage.removeItem('shnuk2-theme'); } catch (e) {}
+      try { localStorage.removeItem('shnuk2-theme'); } catch (e) {}
       var done = false, fin = function () { if (!done) { done = true; location.reload(); } };
       setTimeout(fin, 1200);
       try {

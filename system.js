@@ -533,9 +533,11 @@ window.Shnuk = window.Shnuk || {};
   }
 
   /* Батарея — картинка своей ступени заряда (80…51 → battery-80 и т.д.).
-     Число без обводки стоит по центру видимого корпуса картинки, а часы
-     слева подтягиваются к той же оптической линии: смещение корпуса
-     батарейки относительно её рамки применяется и к тексту часов. */
+     Число стоит по центру корпуса: если альфа-канал картинки читается,
+     центр вычисляется точно; если canvas недоступен (file://, приватный
+     режим), работает надёжный CSS-фолбэк — число центрируется по области
+     корпуса без контактного пятачка (right:12%). Вертикаль — обычный
+     flex-центр, без хрупких шрифтовых метрик, одинаково на всех телефонах. */
   const BATT_STEPS = [5, 10, 20, 30, 50, 80, 90, 100];
   const battStep = lvl => BATT_STEPS.find(s => s >= lvl) || 100;
   function battBody(img) {
@@ -574,53 +576,35 @@ window.Shnuk = window.Shnuk || {};
       return { cx: (a + b + 1) / 2 / w, cy: (t + u + 1) / 2 / h };
     } catch (e) { return null; }
   }
-  function inkShift(node) {
-    try {
-      if (!node) return 0;
-      const cs = getComputedStyle(node);
-      const fs = parseFloat(cs.fontSize);
-      if (!fs) return 0;
-      const g = document.createElement('canvas').getContext('2d');
-      g.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-      g.textBaseline = 'alphabetic';
-      const m = g.measureText(node.textContent || '100');
-      const A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent;
-      const ia = m.actualBoundingBoxAscent, id = m.actualBoundingBoxDescent;
-      if (![A, D, ia, id].every(Number.isFinite)) return 0;
-      const baseline = (fs - (A + D)) / 2 + A;
-      return fs / 2 - (baseline - (ia - id) / 2);
-    } catch (e) { return 0; }
-  }
   function mountBattery() {
     const el = $('statBatt');
     const clock = $('statClock');
-    const clockText = clock && (clock.querySelector('[data-clocktext]') || clock);
     const body = el && el.querySelector('.sb-body');
     const img = el && el.querySelector('[data-bimg]');
     const lead = el && el.querySelector('[data-bp]');
     let metrics = null, cur = '';
     const place = () => {
-      let imgDy = 0;
+      let dy = 0;
       if (el && body) {
         const W = body.clientWidth, H = body.clientHeight;
         if (W && H) {
-          let dx = 0, dy = inkShift(lead);
-          if (el.classList.contains('imgok') && img && img.naturalWidth) {
+          if (metrics && img && img.naturalWidth && el.classList.contains('imgok')) {
             const w = img.naturalWidth, h = img.naturalHeight;
             const s = Math.min(W / w, H / h), dw = w * s, dh = h * s;
             const ox = (W - dw) / 2, oy = (H - dh) / 2;
-            if (metrics) {
-              dx += ox + metrics.cx * dw - W / 2;
-              imgDy = oy + metrics.cy * dh - H / 2;
-              dy += imgDy;
-            }
+            el.style.setProperty('--num-right', '0px');
+            el.style.setProperty('--num-dx', (ox + metrics.cx * dw - W / 2).toFixed(2) + 'px');
+            dy = oy + metrics.cy * dh - H / 2;
+          } else {
+            el.style.setProperty('--num-right', '12%');
+            el.style.setProperty('--num-dx', '0px');
+            dy = 0;
           }
-          el.style.setProperty('--num-dx', dx.toFixed(2) + 'px');
           el.style.setProperty('--num-dy', dy.toFixed(2) + 'px');
         }
       }
       /* часы встают на ту же линию, что и корпус индикатора заряда */
-      if (clock) clock.style.setProperty('--clock-dy', (inkShift(clockText) + imgDy).toFixed(2) + 'px');
+      if (clock) clock.style.setProperty('--clock-dy', dy.toFixed(2) + 'px');
     };
     if (el && img) {
       BATT_STEPS.forEach(s => { const im = new Image(); im.decoding = 'async'; im.src = `battery-${s}.png`; });
@@ -1637,21 +1621,10 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
         revealDeck();
       }
       updateStatus();
-      setTimeout(() => { resize(); offerUpdate(); }, 1200);
+      setTimeout(resize, 1200);
       if (DB.soft) setTimeout(() => sheet({ title: 'Память недоступна', accent: '#ffab00', body: '<p class="sh-text">Браузер не отдал IndexedDB, поэтому файлы и настройки проживут только до перезагрузки.</p>', actions: [{ label: 'понятно' }] }), 1900);
     };
   }
-
-  async function offerUpdate() {
-    const b = window.ShnukBoot;
-    if (!b || b.info.mode !== 'update' || sys.__upd) return;
-    sys.__upd = true;
-    const meta = window.ShnukUpdate || { title: 'Доступно обновление', description: 'Веб-версия системы новее установленной сборки.' };
-    const body = document.createElement('div');
-    body.innerHTML = `<div class="note ok">${esc(meta.description || '')}</div><p class="sh-text">Обновление перезапустит систему. Файлы, программы и настройки останутся на месте.</p>`;
-    sheet({ title: meta.title, accent: '#0a8f3c', body, actions: [{ label: 'не сейчас', kind: 'ghost' }, { label: 'обновить', fn: async c => { c(); await b.apply(); } }] });
-  }
-  sys.offerUpdate = offerUpdate;
 
   Shnuk.boot = boot;
 })();
