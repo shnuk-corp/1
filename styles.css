@@ -111,6 +111,12 @@ img{display:block}
 .sb-num{position:absolute;left:0;top:0;bottom:0;right:var(--num-right,12%);display:flex;align-items:center;justify-content:center;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:10px;line-height:1;letter-spacing:var(--stat-tracking);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:var(--stat-inv);transition:color .3s var(--ease)}
 .sb-num>span{display:block;margin-right:calc(var(--stat-tracking) * -1);transform:translate(var(--num-dx,0px),var(--num-dy,0px))}
 
+/* Яндекс.Браузер держит в полном экране свою полосу сверху, и индикатор
+   заряда под ней виден обрезанным — здесь он не выводится совсем.
+   Узел удаляется ещё до старта ядра, это правило — страховка разметки. */
+html[data-yandex="on"] #os .stat-batt{display:none!important}
+html[data-yandex="on"] #os .stat-clock>span{transform:none}
+
 /* ---------- системные кнопки ---------- */
 .gm{width:22px;height:22px;display:block;overflow:visible;color:inherit;pointer-events:none}
 .gm-p{will-change:d}
