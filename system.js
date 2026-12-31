@@ -152,10 +152,16 @@ window.Shnuk = window.Shnuk || {};
     b.__noanim = false;
   }
 
-  /* ---------- калибровка статус-бара: единый источник геометрии ---------- */
+  /* ---------- геометрия статус-бара ----------
+     Значения выверены калибровкой на устройстве и зашиты как умолчания.
+     CALIB_REV поднимается при каждой новой выверке: сохранённая ранее
+     подгонка не перекрывает свежие умолчания, а настройки превью
+     (масштаб, уровень, направляющие, подложка) сохраняются. */
+  const CALIB_REV = 2;
   const CALIB_DEF = {
-    dy: 0.5, dx: 0, fs: 10, track: 0.02, nub: 12, w: 36, h: 16,
-    clockDy: 0.7, top: 0,
+    rev: CALIB_REV,
+    dy: 0.6, dx: 1.9, fs: 9.5, track: 0.02, nub: 11.5, w: 34, h: 16,
+    clockDy: 0.7, top: 1,
     zoom: 10, level: 100, guides: true, bg: 'dark'
   };
   function applyCalib() {
@@ -429,10 +435,11 @@ window.Shnuk = window.Shnuk || {};
 
   let calibT = 0;
   sys.calib = {
+    rev: CALIB_REV,
     def: { ...CALIB_DEF },
     get() { return { ...CALIB_DEF, ...(sys.cfg.calib || {}) }; },
     set(patch, quiet) {
-      sys.cfg.calib = { ...CALIB_DEF, ...(sys.cfg.calib || {}), ...patch };
+      sys.cfg.calib = { ...CALIB_DEF, ...(sys.cfg.calib || {}), ...patch, rev: CALIB_REV };
       applyCalib();
       bus.emit('calib', sys.cfg.calib);
       if (!quiet) {
@@ -565,9 +572,6 @@ window.Shnuk = window.Shnuk || {};
   }
   sys.updateStatus = updateStatus;
 
-  /* Батарея: картинка своей ступени заряда. Никаких вычислений по
-     альфа-каналу — вся геометрия берётся из калибровки, поэтому центр
-     числа одинаков на любом устройстве и любом шрифтовом рендере. */
   const BATT_STEPS = [5, 10, 20, 30, 50, 80, 90, 100];
   const battStep = lvl => BATT_STEPS.find(s => s >= lvl) || 100;
   sys.battStep = battStep;
@@ -1498,7 +1502,18 @@ input,textarea{font:inherit;padding:8px;border:1px solid rgba(128,128,128,.4);ba
     sys.cfg = { ...DB.DEF };
     rows.forEach(r => { if (r.key in sys.cfg || r.key.startsWith('uapp:')) sys.cfg[r.key] = r.value; });
     if (!Array.isArray(sys.cfg.cardOrder)) sys.cfg.cardOrder = [...DB.DEF.cardOrder];
-    sys.cfg.calib = { ...CALIB_DEF, ...(sys.cfg.calib || {}) };
+
+    const savedCalib = (sys.cfg.calib && typeof sys.cfg.calib === 'object') ? sys.cfg.calib : {};
+    const stale = savedCalib.rev !== CALIB_REV;
+    sys.cfg.calib = stale
+      ? { ...CALIB_DEF,
+          zoom: savedCalib.zoom ?? CALIB_DEF.zoom,
+          level: savedCalib.level ?? CALIB_DEF.level,
+          guides: savedCalib.guides ?? CALIB_DEF.guides,
+          bg: savedCalib.bg ?? CALIB_DEF.bg }
+      : { ...CALIB_DEF, ...savedCalib };
+    if (stale) DB.put('settings', { key: 'calib', value: sys.cfg.calib }).catch(() => {});
+
     delete sys.cfg.cardOff; delete sys.cfg.format24; delete sys.cfg.wallPhoto; delete sys.cfg.wallBlur; delete sys.cfg.sound;
     if (!['video', 'wall1', 'wall2'].includes(sys.cfg.wall)) sys.cfg.wall = 'video';
     if (!['light', 'dark'].includes(sys.cfg.theme)) sys.cfg.theme = 'light';

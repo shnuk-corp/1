@@ -89,16 +89,17 @@ img{display:block}
 
 /* ---------- статус-бар ----------
    Строка центрируется на линии --stat-base отрицательным margin в половину
-   своей высоты: и часы, и корпус батарейки получают один и тот же центр,
-   поэтому часы больше не липнут к верхней кромке иконки. Число внутри
-   батарейки центрируется flex'ом по области без пятачка и доводится
-   калибровкой (--batt-dx/dy), без хрупких шрифтовых метрик. */
+   своей высоты: часы и корпус батарейки получают один и тот же центр.
+   Геометрия ниже — выверенные калибровкой умолчания; JS пишет те же
+   переменные, поэтому превью калибровки и настоящий индикатор совпадают. */
 #os{
   --stat-base:clamp(11px,calc(env(safe-area-inset-top,0px) * .5 + 3px),26px);
   --stat-font:"Tektur SemiCondensed";--stat-weight:600;--stat-tracking:.06em;
+  --batt-w:34px;--batt-h:16px;--batt-fs:9.5px;--batt-track:.02em;--batt-nub:11.5%;
+  --batt-dx:1.9px;--batt-dy:.6px;--clock-dy:.7px;--stat-top:1px;
 }
 #os[data-orient="landscape"]{--stat-base:11px}
-.stat-corner{position:absolute;z-index:132;top:calc(var(--stat-base) + var(--stat-top,0px));height:18px;margin-top:-9px;display:flex;align-items:center;gap:7px;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:13px;line-height:1;letter-spacing:var(--stat-tracking);font-variant-numeric:tabular-nums;color:#fff;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
+.stat-corner{position:absolute;z-index:132;top:calc(var(--stat-base) + var(--stat-top,1px));height:18px;margin-top:-9px;display:flex;align-items:center;gap:7px;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:13px;line-height:1;letter-spacing:var(--stat-tracking);font-variant-numeric:tabular-nums;color:#fff;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-7px);transition:opacity .3s var(--ease),transform .36s var(--ease),visibility .3s,color .3s var(--ease)}
 .stat-clock{left:22px;left:max(calc(var(--syspad) + env(safe-area-inset-left,0px)),22px)}
 .stat-clock>span{display:block;transform:translateY(var(--clock-dy,.7px))}
 .stat-batt{right:22px;right:max(calc(var(--syspad) + env(safe-area-inset-right,0px)),22px)}
@@ -106,15 +107,15 @@ img{display:block}
 #os[data-calib="on"] .stat-clock,#os[data-calib="on"] .stat-batt{opacity:1;visibility:visible;transform:none}
 #os[data-stat-tone="dark"] .stat-corner{color:#0a0a0a}
 #os[data-stat-tone="dark"]{--stat-inv:#fff}
-.sb-body{position:relative;display:block;width:var(--batt-w,36px);height:var(--batt-h,16px)}
+.sb-body{position:relative;display:block;width:var(--batt-w,34px);height:var(--batt-h,16px)}
 .sb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s var(--ease),filter .3s var(--ease)}
 .imgok .sb-img{opacity:1}
 #os[data-stat-tone="dark"] .sb-img{filter:invert(1)}
 .sb-fallback{position:absolute;inset:0;display:block;background:color-mix(in srgb,currentColor 30%,transparent);overflow:hidden;transition:opacity .25s var(--ease)}
 .imgok .sb-fallback{opacity:0}
 .sb-fill{position:absolute;left:0;top:0;bottom:0;width:var(--lvl,100%);background:currentColor;display:block;transition:width .35s var(--ease)}
-.sb-num{position:absolute;left:0;top:0;bottom:0;right:var(--batt-nub,12%);display:flex;align-items:center;justify-content:center;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:var(--batt-fs,10px);line-height:1;letter-spacing:var(--batt-track,.02em);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:var(--stat-inv);transition:color .3s var(--ease)}
-.sb-num>span{display:block;margin-right:calc(var(--batt-track,.02em) * -1);transform:translate(var(--batt-dx,0px),var(--batt-dy,.5px))}
+.sb-num{position:absolute;left:0;top:0;bottom:0;right:var(--batt-nub,11.5%);display:flex;align-items:center;justify-content:center;font-family:var(--stat-font);font-weight:var(--stat-weight);font-size:var(--batt-fs,9.5px);line-height:1;letter-spacing:var(--batt-track,.02em);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;color:var(--stat-inv);transition:color .3s var(--ease)}
+.sb-num>span{display:block;margin-right:calc(var(--batt-track,.02em) * -1);transform:translate(var(--batt-dx,1.9px),var(--batt-dy,.6px))}
 
 /* Яндекс.Браузер держит свою полосу сверху — там индикатор не выводим,
    но калибровка показывает его принудительно. */
@@ -122,7 +123,7 @@ html[data-yandex="on"] #os .stat-batt{display:none!important}
 html[data-yandex="on"] #os[data-calib="on"] .stat-batt{display:flex!important}
 
 /* ---------- калибровка статус-бара ---------- */
-.cal-app{position:absolute;inset:0;display:flex;flex-direction:column;--cal-guide:#ff3b2f;--cal-region:#31c8d8;--bg:#0a0a0b;--card:#151517;--field:#1c1c1f;--sunk:#242428;--ink:#f2f2f2;--ink2:rgba(242,242,242,.66);--ink3:rgba(242,242,242,.42);background:var(--bg);color:var(--ink);padding:calc(var(--stat-base) + var(--stat-top,0px) + 20px) 0 0;transition:background .3s var(--ease),color .3s var(--ease)}
+.cal-app{position:absolute;inset:0;display:flex;flex-direction:column;--cal-guide:#ff3b2f;--cal-region:#31c8d8;--bg:#0a0a0b;--card:#151517;--field:#1c1c1f;--sunk:#242428;--ink:#f2f2f2;--ink2:rgba(242,242,242,.66);--ink3:rgba(242,242,242,.42);background:var(--bg);color:var(--ink);padding:calc(var(--stat-base) + var(--stat-top,1px) + 20px) 0 0;transition:background .3s var(--ease),color .3s var(--ease)}
 .cal-app[data-bg="light"]{--bg:#f2f2f2;--card:#fff;--field:#e6e6e6;--sunk:#dcdcdc;--ink:#0a0a0a;--ink2:rgba(10,10,10,.64);--ink3:rgba(10,10,10,.42);--cal-guide:#e10600;--cal-region:#00707c}
 .cal-head{flex:none;display:flex;flex-direction:column;gap:4px;padding:0 max(14px,calc((100% - 1040px)/2)) 10px}
 .cal-head b{font-size:17px;font-weight:700;letter-spacing:-.015em;line-height:1.15}
@@ -134,8 +135,8 @@ html[data-yandex="on"] #os[data-calib="on"] .stat-batt{display:flex!important}
 .cal-tag{position:absolute;left:8px;top:7px;font-family:"Tektur SemiCondensed";font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--ink3)}
 .cal-g{position:absolute;background:var(--cal-guide);opacity:.8;pointer-events:none}
 .cal-g.h{left:-24%;right:-24%;top:50%;height:calc(1px / var(--z,10));transform:translateY(-50%)}
-.cal-g.v{top:-24%;bottom:-24%;left:calc((100% - var(--batt-nub,12%)) / 2);width:calc(1px / var(--z,10));transform:translateX(-50%)}
-.cal-region{position:absolute;left:0;right:var(--batt-nub,12%);top:0;bottom:0;border:calc(1px / var(--z,10)) dashed var(--cal-region);opacity:.75;pointer-events:none}
+.cal-g.v{top:-24%;bottom:-24%;left:calc((100% - var(--batt-nub,11.5%)) / 2);width:calc(1px / var(--z,10));transform:translateX(-50%)}
+.cal-region{position:absolute;left:0;right:var(--batt-nub,11.5%);top:0;bottom:0;border:calc(1px / var(--z,10)) dashed var(--cal-region);opacity:.75;pointer-events:none}
 .cal-scale[data-guides="off"] .cal-g,.cal-scale[data-guides="off"] .cal-region{display:none}
 .cal-legend{display:flex;gap:14px;flex-wrap:wrap;font-family:"Tektur SemiCondensed";font-size:10.5px;color:var(--ink2)}
 .cal-legend span{display:inline-flex;align-items:center;gap:6px}
